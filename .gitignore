@@ -1,0 +1,34 @@
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# PyInstaller build artifacts (keep .spec files!)
+build/
+dist/
+*.manifest
+
+# Testing & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local user runtime data & generated exports
+user_data/
+exports/
+*.log
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
