@@ -20,21 +20,21 @@ def test_core_models_instantiation() -> None:
         authority="الأحوال المدنية",
         processing_days=3,
         fee_egp=50.0,
-        required_docs=["doc_old_id", "doc_photo"],
+        required_doc_ids=["doc_old_id", "doc_photo"],
     )
     wallet = WalletItem(
-        doc_type_id="doc_old_id",
+        doc_id="doc_old_id",
         name_ar="البطاقة القديمة",
         name_en="Old National ID",
         owned=True,
     )
     res = SearchResult(
-        procedure=proc,
+        doc=proc,
         ir_score=0.85,
         readiness_score=0.5,
         final_score=0.745,
-        owned_required_docs=[wallet.doc_type_id],
-        missing_required_docs=["doc_photo"],
+        owned_doc_ids=[wallet.doc_id],
+        missing_doc_ids=["doc_photo"],
     )
-    assert res.procedure.doc_id == "proc_001"
-    assert len(res.missing_required_docs) == 1
+    assert res.doc.doc_id == "proc_001"
+    assert len(res.missing_doc_ids) == 1

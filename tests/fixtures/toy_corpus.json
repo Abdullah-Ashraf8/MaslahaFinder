@@ -1,0 +1,127 @@
+{
+  "taxonomy": [
+    {
+      "doc_id": "doc_birth_cert",
+      "name_ar": "شهادة ميلاد مميكنة",
+      "name_en": "Computerized Birth Certificate",
+      "aliases": ["شهادة ميلاد", "birth certificate"],
+      "produced_by_proc_id": "proc_birth_cert"
+    },
+    {
+      "doc_id": "doc_national_id",
+      "name_ar": "بطاقة الرقم القومي",
+      "name_en": "National ID Card",
+      "aliases": ["بطاقة", "الرقم القومي", "national id"],
+      "produced_by_proc_id": "proc_national_id"
+    },
+    {
+      "doc_id": "doc_enrollment_cert",
+      "name_ar": "إثبات قيد جامعي",
+      "name_en": "University Enrollment Certificate",
+      "aliases": ["اثبات قيد", "enrollment proof"],
+      "produced_by_proc_id": "proc_enrollment"
+    },
+    {
+      "doc_id": "doc_criminal_record",
+      "name_ar": "صحيفة الحالة الجنائية",
+      "name_en": "Criminal Record Certificate",
+      "aliases": ["فيش وتشبيه", "فيش", "criminal record"],
+      "produced_by_proc_id": "proc_criminal_record"
+    },
+    {
+      "doc_id": "doc_personal_photo",
+      "name_ar": "صورة شخصية",
+      "name_en": "Personal Photo",
+      "aliases": ["صور شخصية", "photo"],
+      "produced_by_proc_id": null
+    },
+    {
+      "doc_id": "doc_fee_receipt",
+      "name_ar": "إيصال سداد الرسوم",
+      "name_en": "Fee Payment Receipt",
+      "aliases": ["ايصال دفع", "receipt"],
+      "produced_by_proc_id": null
+    }
+  ],
+  "procedures": [
+    {
+      "doc_id": "proc_birth_cert",
+      "title_ar": "استخراج شهادة ميلاد مميكنة",
+      "title_en": "Issue Computerized Birth Certificate",
+      "authority": "قطاع الأحوال المدنية",
+      "channel": "In-Person / Digital Egypt",
+      "processing_days": 2,
+      "fee_egp": 25.0,
+      "required_doc_ids": ["doc_fee_receipt"],
+      "steps": ["تقديم طلب استخراج شهادة ميلاد"],
+      "fees_and_time": "25 جنيه خلال يومين",
+      "legal_basis": "قانون الأحوال المدنية",
+      "source_url": "https://digital.gov.eg/",
+      "last_verified": "2026-11-20"
+    },
+    {
+      "doc_id": "proc_national_id",
+      "title_ar": "استخراج بطاقة الرقم القومي",
+      "title_en": "Issue National ID Card",
+      "authority": "قطاع الأحوال المدنية",
+      "channel": "In-Person",
+      "processing_days": 7,
+      "fee_egp": 50.0,
+      "required_doc_ids": ["doc_birth_cert", "doc_personal_photo"],
+      "steps": ["ملء استمارة بطاقة الرقم القومي والتصوير"],
+      "fees_and_time": "50 جنيه خلال 7 أيام",
+      "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994",
+      "source_url": "https://digital.gov.eg/",
+      "last_verified": "2026-11-20"
+    },
+    {
+      "doc_id": "proc_enrollment",
+      "title_ar": "استخراج إثبات قيد جامعي",
+      "title_en": "Issue University Enrollment Certificate",
+      "authority": "شؤون الطلاب بالجامعة",
+      "channel": "In-Person",
+      "processing_days": 3,
+      "fee_egp": 30.0,
+      "required_doc_ids": ["doc_national_id", "doc_fee_receipt"],
+      "steps": ["تقديم صورة البطاقة وسداد الرسوم"],
+      "fees_and_time": "30 جنيه خلال 3 أيام",
+      "legal_basis": "لائحة شؤون الطلاب",
+      "source_url": "https://scu.eg/",
+      "last_verified": "2026-11-20"
+    },
+    {
+      "doc_id": "proc_military_postpone",
+      "title_ar": "تأجيل تجنيد للطلاب",
+      "title_en": "Student Military Service Postponement",
+      "authority": "إدارة تجنيد وتعبئة",
+      "channel": "In-Person",
+      "processing_days": 5,
+      "fee_egp": 40.0,
+      "required_doc_ids": [
+        "doc_enrollment_cert",
+        "doc_national_id",
+        "doc_criminal_record"
+      ],
+      "steps": ["تقديم إثبات القيد الجامعي لمنطقة التجنيد"],
+      "fees_and_time": "40 جنيه خلال 5 أيام",
+      "legal_basis": "قانون الخدمة العسكرية",
+      "source_url": "https://tagned.mod.gov.eg/",
+      "last_verified": "2026-11-20"
+    },
+    {
+      "doc_id": "proc_criminal_record",
+      "title_ar": "استخراج صحيفة الحالة الجنائية",
+      "title_en": "Issue Criminal Record Certificate",
+      "authority": "وزارة الداخلية",
+      "channel": "In-Person / Digital Egypt",
+      "processing_days": 1,
+      "fee_egp": 70.0,
+      "required_doc_ids": ["doc_national_id", "doc_personal_photo"],
+      "steps": ["أخذ البصمات وتقديم بطاقة الرقم القومي"],
+      "fees_and_time": "70 جنيه خلال 24 ساعة",
+      "legal_basis": "قرار وزير الداخلية",
+      "source_url": "https://digital.gov.eg/",
+      "last_verified": "2026-11-20"
+    }
+  ]
+}

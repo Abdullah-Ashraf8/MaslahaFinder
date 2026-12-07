@@ -2,16 +2,17 @@ name: MaslahaFinder CI
 
 on:
   push:
-    branches: [main]
+    branches: ["main", "dev"]
   pull_request:
-    branches: [main]
 
 jobs:
-  test:
-    runs-on: windows-latest
-    env:
-      PYTHONUTF8: "1"
-      QT_QPA_PLATFORM: "offscreen"
+  test-and-lint:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+
+    runs-on: ${{ matrix.os }}
 
     steps:
       - name: Checkout repository
@@ -21,12 +22,54 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-          cache: "pip"
 
-      - name: Install dependencies
+      - name: Install Linux Qt dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libxkbcommon-x11-0 libxcb-cursor0 libdbus-1-3
+
+      - name: Install Python dependencies
+        shell: bash
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      - name: Run pytest suite
+      - name: Check Layer Purity (No PySide6/pyqtgraph in core/ or retrieval/)
+        shell: bash
+        run: |
+          if grep -rnE "^[[:space:]]*(from|import)[[:space:]]+(PySide6|pyqtgraph)" core retrieval 2>/dev/null; then
+            echo "ERROR: Forbidden UI import found in core/ or retrieval/!"
+            exit 1
+          fi
+
+      - name: Check Explicit UTF-8 Encoding in core/ and retrieval/
+        shell: bash
+        run: |
+          python -c '
+          import ast, pathlib, sys
+          errors = []
+          for folder in ("core", "retrieval"):
+              root = pathlib.Path(folder)
+              if not root.exists():
+                  continue
+              for py in root.rglob("*.py"):
+                  tree = ast.parse(py.read_text(encoding="utf-8"), filename=str(py))
+                  for node in ast.walk(tree):
+                      if isinstance(node, ast.Call):
+                          func = node.func
+                          name = func.id if isinstance(func, ast.Name) else (func.attr if isinstance(func, ast.Attribute) else "")
+                          if name in {"open", "read_text", "write_text"}:
+                              has_enc = any(kw.arg == "encoding" for kw in node.keywords)
+                              if not has_enc:
+                                  errors.append(f"{py}:{node.lineno} call to {name}() missing encoding=\"utf-8\"")
+          if errors:
+              print("\n".join(errors))
+              sys.exit(1)
+          '
+
+      - name: Run pytest (offscreen)
+        shell: bash
+        env:
+          QT_QPA_PLATFORM: offscreen
         run: pytest -v
