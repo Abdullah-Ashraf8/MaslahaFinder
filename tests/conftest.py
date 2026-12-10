@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
 
 from core.models import DocTaxonomyItem, ProcedureDoc
 from tests.fakes import FakeInvertedIndex
+
+# Qt must never open real windows during tests (set before any Qt import).
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 FIXTURES_DIR = Path(__file__).resolve().parent / "fixtures"
 
