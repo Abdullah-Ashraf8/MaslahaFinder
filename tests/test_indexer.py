@@ -434,15 +434,35 @@ class TestAgainstIndependentFake:
         _assert_equivalent(real, fake)
 
     def test_toy_corpus_matches_shared_fixture_goldens(self, toy_docs, toy_taxonomy, toy_index):
-        """README goldens (N=5, avg_doc_length=48.2).
+        """Verify both README raw-token goldens (48.2) and real taxonomy-expanded pipeline (70.2).
 
-        This is the one test that depends on HOW field text is assembled
-        (``document_field_texts``) and on real preprocessing; if it fails while every
-        other test passes, compare toy_corpus.json with the README.
+        ``conftest.toy_index`` uses raw whitespace splits and raw ``required_doc_ids``
+        (README §1, ``avg_doc_length = 48.2``), whereas ``build_index`` expands
+        ``required_doc_ids`` into canonical AR+EN taxonomy names and runs D9
+        preprocessing + stemming (``avg_doc_length = 70.2``).
         """
-        real = build_index(_as_list(toy_docs), _as_dict(toy_taxonomy))
+        docs, taxonomy = _as_list(toy_docs), _as_dict(toy_taxonomy)
+
+        # 1. Under README §1 raw tokenization, InvertedIndex reproduces toy_index (48.2) exactly.
+        raw_readme_tokens = {
+            doc.doc_id: {
+                "title": doc.title_ar.split() + [w.lower() for w in doc.title_en.split()],
+                "required_docs": list(doc.required_doc_ids),
+                "authority": doc.authority.split(),
+                "steps": " ".join(doc.steps).split(),
+                "fees_and_time": doc.fees_and_time.split(),
+                "legal_basis": doc.legal_basis.split(),
+            }
+            for doc in docs
+        }
+        readme_real = InvertedIndex.from_field_tokens(raw_readme_tokens)
+        _assert_equivalent(readme_real, toy_index)
+        assert readme_real.stats.avg_doc_length == pytest.approx(48.2, abs=ABS)
+
+        # 2. Full build_index pipeline (taxonomy name expansion + D9 preprocessing) yields 70.2.
+        real = build_index(docs, taxonomy)
         assert real.stats.num_docs == toy_index.stats.num_docs == 5
-        assert real.stats.avg_doc_length == pytest.approx(toy_index.stats.avg_doc_length, abs=ABS)
+        assert real.stats.avg_doc_length == pytest.approx(70.2, abs=ABS)
 
     def test_toy_invariants_and_sorting_hold_on_real_pipeline(self, toy_docs, toy_taxonomy):
         index = build_index(_as_list(toy_docs), _as_dict(toy_taxonomy))

@@ -1,4 +1,6 @@
-"""Tests for My Documents Wallet persistence and readiness re-ranking (Issue #9)."""
+"""Tests for My Documents Wallet persistence and readiness re-ranking (Issue #9)
+and recursive prerequisite DAG resolution with cycle protection (Issue #10).
+"""
 
 from __future__ import annotations
 
@@ -8,9 +10,19 @@ from pathlib import Path
 
 import pytest
 
-from core.models import ProcedureDoc, SearchResult
+from core.models import (
+    DocTaxonomyItem,
+    PrerequisiteChain,
+    ProcedureDoc,
+    SearchResult,
+    TraceStep,
+)
 from core.paths import user_data_path
 from core.preprocessing import preprocess_text
+from retrieval.prerequisite_resolver import (
+    resolve_prerequisite_chain,
+    trace_prerequisite_chain,
+)
 from retrieval.ranked_search import search_bm25
 from retrieval.wallet_ranker import apply_wallet_ranking, load_wallet, save_wallet
 from tests.fakes import FakeInvertedIndex
@@ -324,3 +336,397 @@ class TestWalletReadinessRanking:
         # while proc_3 anchors min_ir so proc_2's high normalized IR (~0.92) lifts it to #1.
         blended = apply_wallet_ranking(bm25_results, loaded_wallet, alpha=0.7, beta=0.3)
         assert [r.doc.doc_id for r in blended] == ["proc_2", "proc_1", "proc_3"]
+
+
+# =========================================================================== #
+# Issue #10: Recursive Prerequisite Resolver & Cycle Protection Tests         #
+# =========================================================================== #
+@pytest.fixture
+def branching_chain_fixture() -> tuple[
+    ProcedureDoc, dict[str, DocTaxonomyItem], dict[str, ProcedureDoc]
+]:
+    """Construct a multi-hop branching procedure graph where critical != sequential days.
+
+    Graph:
+      proc_target (5 days, 100 EGP) requires:
+        - doc_branch_a -> produced by proc_branch_a (6 days, 80 EGP) -> requires:
+            - doc_leaf_manual (produced_by_proc_id=None -> 0 days, 0 EGP)
+        - doc_branch_b -> produced by proc_branch_b (3 days, 40 EGP) -> requires:
+            - doc_sub_b -> produced by proc_sub_b (2 days, 25 EGP)
+
+    Branch A depth = 6 days.
+    Branch B depth = 3 + 2 = 5 days.
+    Critical-path days = 5 + max(6, 5) = 11 days.
+    Sequential days    = 5 + 6 + 3 + 2 = 16 days.
+    Total fees         = 100 + 80 + 40 + 25 = 245.0 EGP.
+    Missing docs       = 4 (doc_leaf_manual, doc_branch_a, doc_sub_b, doc_branch_b).
+    """
+    taxonomy = {
+        "doc_branch_a": DocTaxonomyItem(
+            doc_id="doc_branch_a",
+            name_ar="شهادة قيد جامعي",
+            name_en="University Enrollment Certificate",
+            aliases=["اثبات قيد"],
+            produced_by_proc_id="proc_branch_a",
+        ),
+        "doc_leaf_manual": DocTaxonomyItem(
+            doc_id="doc_leaf_manual",
+            name_ar="صورة شخصية حديثة",
+            name_en="Recent Personal Photo",
+            aliases=["صور شخصية"],
+            produced_by_proc_id=None,
+        ),
+        "doc_branch_b": DocTaxonomyItem(
+            doc_id="doc_branch_b",
+            name_ar="فيش وتشبيه",
+            name_en="Criminal Record Certificate",
+            aliases=["صحيفة الحالة الجنائية"],
+            produced_by_proc_id="proc_branch_b",
+        ),
+        "doc_sub_b": DocTaxonomyItem(
+            doc_id="doc_sub_b",
+            name_ar="بطاقة رقم قومي سارية",
+            name_en="Valid National ID",
+            aliases=["بطاقة"],
+            produced_by_proc_id="proc_sub_b",
+        ),
+    }
+
+    proc_target = ProcedureDoc(
+        doc_id="proc_target",
+        title_ar="تأجيل التجنيد للطلاب",
+        title_en="Student Military Postponement",
+        authority="إدارة التجنيد والتعبئة",
+        processing_days=5,
+        fee_egp=100.0,
+        required_doc_ids=["doc_branch_a", "doc_branch_b"],
+    )
+    proc_branch_a = ProcedureDoc(
+        doc_id="proc_branch_a",
+        title_ar="استخراج شهادة قيد",
+        title_en="Issue University Enrollment Certificate",
+        authority="شئون الطلاب",
+        processing_days=6,
+        fee_egp=80.0,
+        required_doc_ids=["doc_leaf_manual"],
+    )
+    proc_branch_b = ProcedureDoc(
+        doc_id="proc_branch_b",
+        title_ar="استخراج صحيفة الحالة الجنائية",
+        title_en="Issue Criminal Record",
+        authority="وزارة الداخلية",
+        processing_days=3,
+        fee_egp=40.0,
+        required_doc_ids=["doc_sub_b"],
+    )
+    proc_sub_b = ProcedureDoc(
+        doc_id="proc_sub_b",
+        title_ar="تجديد بطاقة الرقم القومي",
+        title_en="Renew National ID Card",
+        authority="الأحوال المدنية",
+        processing_days=2,
+        fee_egp=25.0,
+        required_doc_ids=[],
+    )
+
+    docs_by_id = {
+        proc_target.doc_id: proc_target,
+        proc_branch_a.doc_id: proc_branch_a,
+        proc_branch_b.doc_id: proc_branch_b,
+        proc_sub_b.doc_id: proc_sub_b,
+    }
+    return proc_target, taxonomy, docs_by_id
+
+
+class TestPrerequisiteResolver:
+    """Comprehensive tests for Issue #10 recursive prerequisite resolution."""
+
+    def test_toy_corpus_military_postponement_golden_chain(
+        self,
+        toy_docs: list[ProcedureDoc],
+        toy_taxonomy: dict[str, DocTaxonomyItem],
+    ) -> None:
+        docs_by_id = {doc.doc_id: doc for doc in toy_docs}
+        military_proc = next(
+            doc
+            for doc in toy_docs
+            if ("تأجيل" in doc.title_ar and "تجنيد" in doc.title_ar)
+            or "postpone" in doc.title_en.lower()
+            or "military" in doc.title_en.lower()
+        )
+
+        chain = resolve_prerequisite_chain(
+            military_proc,
+            owned_doc_ids=set(),
+            taxonomy=toy_taxonomy,
+            docs_by_id=docs_by_id,
+        )
+
+        assert isinstance(chain, PrerequisiteChain)
+        assert chain.target_doc_id == military_proc.doc_id
+        assert chain.ordered_proc_ids[-1] == military_proc.doc_id
+        assert chain.total_estimated_days == 17
+        assert chain.total_sequential_days == 18
+        assert chain.total_estimated_fee_egp == pytest.approx(215.0, abs=1e-9)
+        assert chain.total_missing_docs == 6
+        assert len(chain.missing_doc_ids) == 6
+        assert chain.cycle_detected is False
+        assert chain.warnings == []
+
+    def test_branching_chain_topological_order_and_d10_totals(
+        self,
+        branching_chain_fixture: tuple[
+            ProcedureDoc, dict[str, DocTaxonomyItem], dict[str, ProcedureDoc]
+        ],
+    ) -> None:
+        target, taxonomy, docs_by_id = branching_chain_fixture
+        chain = resolve_prerequisite_chain(
+            target, owned_doc_ids=set(), taxonomy=taxonomy, docs_by_id=docs_by_id
+        )
+
+        # Topological order: prerequisites before dependents, target strictly last
+        order = chain.ordered_proc_ids
+        assert order[-1] == "proc_target"
+        assert order.index("proc_sub_b") < order.index("proc_branch_b")
+        assert order.index("proc_branch_a") < order.index("proc_target")
+        assert order.index("proc_branch_b") < order.index("proc_target")
+        assert set(order) == {
+            "proc_branch_a",
+            "proc_sub_b",
+            "proc_branch_b",
+            "proc_target",
+        }
+
+        # D10 totals: critical path (11) != sequential sum (16)
+        assert chain.total_estimated_days == 11
+        assert chain.total_sequential_days == 16
+        assert chain.total_estimated_fee_egp == pytest.approx(245.0, abs=1e-9)
+        assert chain.total_missing_docs == 4
+        assert set(chain.missing_doc_ids) == {
+            "doc_leaf_manual",
+            "doc_branch_a",
+            "doc_sub_b",
+            "doc_branch_b",
+        }
+        assert chain.cycle_detected is False
+        assert chain.warnings == []
+
+        # Manual leaf document (produced_by_proc_id=None) appears in tree without breaking totals
+        node_a = next(n for n in chain.tree if n.doc_id == "doc_branch_a")
+        assert len(node_a.children) == 1
+        leaf_node = node_a.children[0]
+        assert leaf_node.doc_id == "doc_leaf_manual"
+        assert leaf_node.produced_by_proc_id is None
+        assert leaf_node.owned is False
+        assert leaf_node.children == []
+
+    def test_owned_documents_prune_subtrees_and_reduce_totals(
+        self,
+        branching_chain_fixture: tuple[
+            ProcedureDoc, dict[str, DocTaxonomyItem], dict[str, ProcedureDoc]
+        ],
+    ) -> None:
+        target, taxonomy, docs_by_id = branching_chain_fixture
+        # Owning doc_branch_b prunes proc_branch_b AND its child proc_sub_b
+        chain = resolve_prerequisite_chain(
+            target,
+            owned_doc_ids={"doc_branch_b"},
+            taxonomy=taxonomy,
+            docs_by_id=docs_by_id,
+        )
+
+        node_b = next(n for n in chain.tree if n.doc_id == "doc_branch_b")
+        assert node_b.owned is True
+        assert node_b.children == []
+
+        assert chain.ordered_proc_ids == ["proc_branch_a", "proc_target"]
+        assert set(chain.missing_doc_ids) == {"doc_leaf_manual", "doc_branch_a"}
+        assert chain.total_missing_docs == 2
+        assert chain.total_estimated_days == 5 + 6  # 11
+        assert chain.total_sequential_days == 5 + 6  # 11
+        assert chain.total_estimated_fee_egp == pytest.approx(180.0, abs=1e-9)
+
+    def test_cycle_protection_sets_flag_and_warning_without_recursion_error(
+        self,
+    ) -> None:
+        # Cycle: proc_1 -> doc_2 -> proc_2 -> doc_1 -> proc_1
+        taxonomy = {
+            "doc_1": DocTaxonomyItem(
+                doc_id="doc_1",
+                name_ar="مستند 1",
+                name_en="Doc 1",
+                produced_by_proc_id="proc_1",
+            ),
+            "doc_2": DocTaxonomyItem(
+                doc_id="doc_2",
+                name_ar="مستند 2",
+                name_en="Doc 2",
+                produced_by_proc_id="proc_2",
+            ),
+        }
+        proc_1 = ProcedureDoc(
+            doc_id="proc_1",
+            title_ar="إجراء 1",
+            title_en="Proc 1",
+            authority="Authority",
+            processing_days=4,
+            fee_egp=50.0,
+            required_doc_ids=["doc_2"],
+        )
+        proc_2 = ProcedureDoc(
+            doc_id="proc_2",
+            title_ar="إجراء 2",
+            title_en="Proc 2",
+            authority="Authority",
+            processing_days=3,
+            fee_egp=30.0,
+            required_doc_ids=["doc_1"],
+        )
+        docs_by_id = {"proc_1": proc_1, "proc_2": proc_2}
+
+        chain = resolve_prerequisite_chain(
+            proc_1, owned_doc_ids=set(), taxonomy=taxonomy, docs_by_id=docs_by_id
+        )
+
+        assert chain.cycle_detected is True
+        assert len(chain.warnings) >= 1
+        assert any("cycle" in w.lower() for w in chain.warnings)
+        assert chain.ordered_proc_ids == ["proc_2", "proc_1"]
+        assert chain.total_estimated_days == 7
+        assert chain.total_sequential_days == 7
+        assert chain.total_estimated_fee_egp == pytest.approx(80.0, abs=1e-9)
+
+        doc_2_node = chain.tree[0]
+        assert doc_2_node.cycle_detected is False
+        assert len(doc_2_node.children) == 1
+        assert doc_2_node.children[0].doc_id == "doc_1"
+        assert doc_2_node.children[0].cycle_detected is True
+
+    def test_diamond_dag_deduplicates_shared_procedures_without_false_cycle(
+        self,
+    ) -> None:
+        # Diamond: target -> (doc_a -> proc_a, doc_b -> proc_b) -> both need doc_shared -> proc_shared
+        taxonomy = {
+            "doc_a": DocTaxonomyItem("doc_a", "أ", "A", [], "proc_a"),
+            "doc_b": DocTaxonomyItem("doc_b", "ب", "B", [], "proc_b"),
+            "doc_shared": DocTaxonomyItem("doc_shared", "مشترك", "Shared", [], "proc_shared"),
+        }
+        proc_target = ProcedureDoc(
+            doc_id="proc_target",
+            title_ar="الهدف",
+            title_en="Target",
+            authority="Auth",
+            processing_days=2,
+            fee_egp=50.0,
+            required_doc_ids=["doc_a", "doc_b"],
+        )
+        proc_a = ProcedureDoc(
+            doc_id="proc_a",
+            title_ar="أ",
+            title_en="Proc A",
+            authority="Auth",
+            processing_days=5,
+            fee_egp=40.0,
+            required_doc_ids=["doc_shared"],
+        )
+        proc_b = ProcedureDoc(
+            doc_id="proc_b",
+            title_ar="ب",
+            title_en="Proc B",
+            authority="Auth",
+            processing_days=2,
+            fee_egp=30.0,
+            required_doc_ids=["doc_shared"],
+        )
+        proc_shared = ProcedureDoc(
+            doc_id="proc_shared",
+            title_ar="مشترك",
+            title_en="Proc Shared",
+            authority="Auth",
+            processing_days=3,
+            fee_egp=20.0,
+            required_doc_ids=[],
+        )
+        docs_by_id = {
+            "proc_target": proc_target,
+            "proc_a": proc_a,
+            "proc_b": proc_b,
+            "proc_shared": proc_shared,
+        }
+
+        chain = resolve_prerequisite_chain(
+            proc_target, owned_doc_ids=set(), taxonomy=taxonomy, docs_by_id=docs_by_id
+        )
+
+        assert chain.cycle_detected is False
+        assert chain.warnings == []
+        assert chain.ordered_proc_ids.count("proc_shared") == 1
+        assert chain.ordered_proc_ids.index("proc_shared") < chain.ordered_proc_ids.index("proc_a")
+        assert chain.ordered_proc_ids.index("proc_shared") < chain.ordered_proc_ids.index("proc_b")
+        assert chain.ordered_proc_ids[-1] == "proc_target"
+        assert chain.total_missing_docs == 3
+        # Critical path: 2 (target) + max(5 + 3, 2 + 3) = 10
+        assert chain.total_estimated_days == 10
+        # Sequential sum of distinct procedures: 2 + 5 + 2 + 3 = 12
+        assert chain.total_sequential_days == 12
+        # Fees of distinct procedures: 50 + 40 + 30 + 20 = 140.0
+        assert chain.total_estimated_fee_egp == pytest.approx(140.0, abs=1e-9)
+
+    def test_unknown_document_and_missing_producer_handled_with_warnings(self) -> None:
+        taxonomy = {
+            "doc_dangling_proc": DocTaxonomyItem(
+                doc_id="doc_dangling_proc",
+                name_ar="مستند",
+                name_en="Dangling Producer Doc",
+                produced_by_proc_id="proc_nonexistent",
+            )
+        }
+        target = ProcedureDoc(
+            doc_id="proc_target",
+            title_ar="إجراء",
+            title_en="Target",
+            authority="Auth",
+            processing_days=1,
+            fee_egp=10.0,
+            required_doc_ids=["doc_unknown_in_tax", "doc_dangling_proc"],
+        )
+
+        chain = resolve_prerequisite_chain(
+            target,
+            owned_doc_ids=set(),
+            taxonomy=taxonomy,
+            docs_by_id={"proc_target": target},
+        )
+
+        assert chain.cycle_detected is False
+        assert len(chain.warnings) == 2
+        assert chain.total_missing_docs == 2
+        assert chain.ordered_proc_ids == ["proc_target"]
+        assert chain.total_estimated_days == 1
+        assert chain.total_sequential_days == 1
+        assert chain.total_estimated_fee_egp == pytest.approx(10.0, abs=1e-9)
+
+    def test_trace_prerequisite_chain_emits_sequential_trace_steps(
+        self,
+        branching_chain_fixture: tuple[
+            ProcedureDoc, dict[str, DocTaxonomyItem], dict[str, ProcedureDoc]
+        ],
+    ) -> None:
+        target, taxonomy, docs_by_id = branching_chain_fixture
+        steps = list(
+            trace_prerequisite_chain(
+                target,
+                owned_doc_ids={"doc_branch_b"},
+                taxonomy=taxonomy,
+                docs_by_id=docs_by_id,
+            )
+        )
+
+        assert len(steps) >= 4
+        assert all(isinstance(step, TraceStep) for step in steps)
+        assert [step.step_index for step in steps] == list(range(len(steps)))
+        assert steps[0].stage == "init"
+        assert steps[-1].stage == "aggregate_totals"
+        assert steps[-1].payload["total_estimated_days"] == 11
+        assert steps[-1].payload["total_sequential_days"] == 11
+        assert steps[-1].payload["total_missing_docs"] == 2
