@@ -1,0 +1,170 @@
+[
+  {
+    "query_id": "q01",
+    "text": "استخراج بطاقة الرقم القومي لأول مرة",
+    "category": "formal_ar",
+    "boolean": false
+  },
+  {
+    "query_id": "q02",
+    "text": "تجديد جواز السفر المصري المميكن",
+    "category": "formal_ar",
+    "boolean": false
+  },
+  {
+    "query_id": "q03",
+    "text": "شروط تأجيل التجنيد للطلاب المقيدين بالجامعات",
+    "category": "formal_ar",
+    "boolean": false
+  },
+  {
+    "query_id": "q04",
+    "text": "استخراج صحيفة الحالة الجنائية",
+    "category": "formal_ar",
+    "boolean": false
+  },
+  {
+    "query_id": "q05",
+    "text": "تجديد رخصة قيادة سيارة خاصة",
+    "category": "formal_ar",
+    "boolean": false
+  },
+  {
+    "query_id": "q06",
+    "text": "استخراج شهادة وفاة مميكنة",
+    "category": "formal_ar",
+    "boolean": false
+  },
+  {
+    "query_id": "q07",
+    "text": "first time passport application",
+    "category": "english",
+    "boolean": false
+  },
+  {
+    "query_id": "q08",
+    "text": "replace lost driving license",
+    "category": "english",
+    "boolean": false
+  },
+  {
+    "query_id": "q09",
+    "text": "university graduation certificate",
+    "category": "english",
+    "boolean": false
+  },
+  {
+    "query_id": "q10",
+    "text": "commercial register for sole proprietorship",
+    "category": "english",
+    "boolean": false
+  },
+  {
+    "query_id": "q11",
+    "text": "translated birth certificate",
+    "category": "english",
+    "boolean": false
+  },
+  {
+    "query_id": "q12",
+    "text": "university student housing application",
+    "category": "english",
+    "boolean": false
+  },
+  {
+    "query_id": "q13",
+    "text": "عايز اطلع فيش وتشبيه",
+    "category": "slang",
+    "boolean": false
+  },
+  {
+    "query_id": "q14",
+    "text": "ازاي اطلع باسبور لاول مرة",
+    "category": "slang",
+    "boolean": false
+  },
+  {
+    "query_id": "q15",
+    "text": "رخصة العربية ضاعت اعمل ايه",
+    "category": "slang",
+    "boolean": false
+  },
+  {
+    "query_id": "q16",
+    "text": "عايز اجل التجنيد عشان لسه في الكلية",
+    "category": "slang",
+    "boolean": false
+  },
+  {
+    "query_id": "q17",
+    "text": "بطاقتي ضاعت اطلع بدل فاقد ازاي",
+    "category": "slang",
+    "boolean": false
+  },
+  {
+    "query_id": "q18",
+    "text": "محتاج قسيمة جواز كمبيوتر",
+    "category": "slang",
+    "boolean": false
+  },
+  {
+    "query_id": "q19",
+    "text": "3ayez ta2geel tagneed",
+    "category": "franco",
+    "boolean": false
+  },
+  {
+    "query_id": "q20",
+    "text": "fish w tashbeeh",
+    "category": "franco",
+    "boolean": false
+  },
+  {
+    "query_id": "q21",
+    "text": "ezay a3mel tagdeed betaqa",
+    "category": "franco",
+    "boolean": false
+  },
+  {
+    "query_id": "q22",
+    "text": "basboor gedeed",
+    "category": "franco",
+    "boolean": false
+  },
+  {
+    "query_id": "q23",
+    "text": "rokhsat qiyada badal fa2ed",
+    "category": "franco",
+    "boolean": false
+  },
+  {
+    "query_id": "q24",
+    "text": "shehadet milad kombyoter",
+    "category": "franco",
+    "boolean": false
+  },
+  {
+    "query_id": "q25",
+    "text": "passport AND renewal",
+    "category": "boolean",
+    "boolean": true
+  },
+  {
+    "query_id": "q26",
+    "text": "تجنيد AND (تأجيل OR إعفاء)",
+    "category": "boolean",
+    "boolean": true
+  },
+  {
+    "query_id": "q27",
+    "text": "كهرباء أو غاز",
+    "category": "boolean",
+    "boolean": true
+  },
+  {
+    "query_id": "q28",
+    "text": "مترجمة ليس جنائية",
+    "category": "boolean",
+    "boolean": true
+  }
+]
