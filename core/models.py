@@ -481,6 +481,7 @@ class QueryMetrics(_DictMixin):
 
 
 @dataclass
+@dataclass
 class EvaluationReport(_DictMixin):
     """Aggregate benchmark report across Boolean, TF-IDF, and BM25 models."""
 
@@ -488,6 +489,9 @@ class EvaluationReport(_DictMixin):
     per_query: dict[str, dict[str, QueryMetrics]] = field(default_factory=dict)
     summary: dict[str, dict[str, float]] = field(default_factory=dict)
     pr_curves: dict[str, list[tuple[float, float]]] = field(default_factory=dict)
+    query_texts: dict[str, str] = field(default_factory=dict)
+    retrieved: dict[str, dict[str, list[str]]] = field(default_factory=dict)
+    relevant: dict[str, list[str]] = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> EvaluationReport:
@@ -512,6 +516,24 @@ class EvaluationReport(_DictMixin):
                 for model, points in dict(value).items()
             }
 
+        def _query_texts(value: Any) -> dict[str, str]:
+            return {str(qid): str(text) for qid, text in dict(value).items()}
+
+        def _retrieved(value: Any) -> dict[str, dict[str, list[str]]]:
+            out: dict[str, dict[str, list[str]]] = {}
+            for model, qmap in dict(value).items():
+                out[str(model)] = {
+                    str(qid): _str_list(doc_ids)
+                    for qid, doc_ids in dict(qmap).items()
+                }
+            return out
+
+        def _relevant(value: Any) -> dict[str, list[str]]:
+            return {
+                str(qid): _str_list(doc_ids)
+                for qid, doc_ids in dict(value).items()
+            }
+
         return cls(
             **_init_kwargs(
                 cls,
@@ -521,10 +543,12 @@ class EvaluationReport(_DictMixin):
                     "per_query": _per_query,
                     "summary": _summary,
                     "pr_curves": _pr_curves,
+                    "query_texts": _query_texts,
+                    "retrieved": _retrieved,
+                    "relevant": _relevant,
                 },
             )
         )
-
 
 @dataclass(frozen=True)
 class FailureCase(_DictMixin):

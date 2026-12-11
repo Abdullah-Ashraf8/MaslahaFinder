@@ -370,3 +370,245 @@ def test_rocchio_module_layer_purity():
     forbidden = ("PySide6", "pyqtgraph", "ui.", "tests", "core.indexer", "core.ingestion")
     assert not [line for line in imports if any(f in line for f in forbidden)]
     assert "open(" not in source  # no file I/O at all
+    # =========================================================================== #
+# Issue #12: IR Evaluation Suite & Failure Analysis (retrieval/evaluator.py)
+# =========================================================================== #
+from core.models import EvaluationReport, FailureCase, QueryMetrics
+from retrieval import evaluator as evaluator_module
+from retrieval.evaluator import (
+    analyze_failures,
+    compute_query_metrics,
+    evaluate_models,
+)
+
+
+class TestEvaluatorMetrics:
+    def test_hand_calculated_binary_metrics_exact(self) -> None:
+        # retrieved = [d1, d2, d3, d4, d5, d6], relevant = {d1, d3, d6, d7} (|R| = 4), k = 5
+        # Top-5 hits: d1 (r=1), d3 (r=3) -> P@5 = 2/5 = 0.4
+        # Full hits: d1, d3, d6 -> Recall = 3/4 = 0.75
+        # F1 = 2 * 0.4 * 0.75 / (0.4 + 0.75) = 12 / 23
+        # AP = (1/1 + 2/3 + 3/6) / 4 = 13 / 24
+        # Binary DCG@5 = 1/log2(2) + 1/log2(4) = 1.5
+        # Binary IDCG@5 = 1/log2(2) + 1/log2(3) + 1/log2(4) + 1/log2(5)
+        retrieved = ["d1", "d2", "d3", "d4", "d5", "d6"]
+        relevant = {"d1", "d3", "d6", "d7"}
+
+        m = compute_query_metrics(retrieved, relevant, k=5)
+
+        expected_p5 = 0.4
+        expected_rec = 0.75
+        expected_f1 = 2.0 * expected_p5 * expected_rec / (expected_p5 + expected_rec)
+        expected_ap = (1.0 + 2.0 / 3.0 + 3.0 / 6.0) / 4.0
+        expected_dcg = 1.0 / math.log2(2) + 1.0 / math.log2(4)
+        expected_idcg = sum(1.0 / math.log2(r + 1) for r in range(1, 5))
+        expected_ndcg = expected_dcg / expected_idcg
+
+        assert m["precision_at_k"] == pytest.approx(expected_p5, abs=1e-6)
+        assert m["recall"] == pytest.approx(expected_rec, abs=1e-6)
+        assert m["f1"] == pytest.approx(expected_f1, abs=1e-6)
+        assert m["average_precision"] == pytest.approx(expected_ap, abs=1e-6)
+        assert m["ndcg_at_k"] == pytest.approx(expected_ndcg, abs=1e-6)
+
+    def test_hand_calculated_graded_ndcg_exact(self) -> None:
+        # grades: d1=1, d2=0, d3=2, d4=2 ; retrieved = [d1, d2, d3] ; k = 3
+        # DCG@3 = (2^1 - 1)/log2(2) + 0 + (2^2 - 1)/log2(4) = 1.0 + 1.5 = 2.5
+        # Ideal order [2, 2, 1] -> gains [3, 3, 1]
+        # IDCG@3 = 3/log2(2) + 3/log2(3) + 1/log2(4)
+        retrieved = ["d1", "d2", "d3"]
+        grades = {"d1": 1, "d2": 0, "d3": 2, "d4": 2}
+        relevant = {"d1", "d3", "d4"}
+
+        m_graded = compute_query_metrics(retrieved, relevant, k=3, grades=grades)
+        m_binary = compute_query_metrics(retrieved, relevant, k=3, grades=None)
+
+        dcg = 1.0 / math.log2(2) + 3.0 / math.log2(4)
+        idcg = 3.0 / math.log2(2) + 3.0 / math.log2(3) + 1.0 / math.log2(4)
+        assert m_graded["ndcg_at_k"] == pytest.approx(dcg / idcg, abs=1e-6)
+        assert m_graded["ndcg_at_k"] != pytest.approx(m_binary["ndcg_at_k"], abs=1e-4)
+
+    def test_perfect_ranking_yields_ones(self) -> None:
+        m = compute_query_metrics(["a", "b"], {"a", "b"}, k=2, grades={"a": 2, "b": 2})
+        assert m == {
+            "precision_at_k": pytest.approx(1.0),
+            "recall": pytest.approx(1.0),
+            "f1": pytest.approx(1.0),
+            "average_precision": pytest.approx(1.0),
+            "ndcg_at_k": pytest.approx(1.0),
+        }
+
+    def test_empty_retrieved_or_relevant_returns_zeros_without_error(self) -> None:
+        zeros = {
+            "precision_at_k": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "average_precision": 0.0,
+            "ndcg_at_k": 0.0,
+        }
+        assert compute_query_metrics([], {"d1", "d2"}, k=5) == zeros
+        assert compute_query_metrics(["d1", "d2"], set(), k=5) == zeros
+        assert compute_query_metrics([], set(), k=5, grades={}) == zeros
+        assert compute_query_metrics(["d1"], {"d1"}, k=0)["precision_at_k"] == 0.0
+        assert compute_query_metrics(["d1"], {"d1"}, k=0)["ndcg_at_k"] == 0.0
+
+    def test_duplicate_retrieved_ids_do_not_inflate_metrics(self) -> None:
+        m = compute_query_metrics(["d1", "d1", "d2"], {"d1", "d3"}, k=2)
+        assert m["precision_at_k"] == pytest.approx(0.5)
+        assert m["recall"] == pytest.approx(0.5)
+
+
+class TestEvaluateModels:
+    def test_evaluate_models_on_toy_fixture_with_bilingual_and_boolean_queries(
+        self, tmp_path: Path, toy_index, toy_docs
+    ) -> None:
+        docs_by_id = {d.doc_id: d for d in toy_docs}
+        queries_file = tmp_path / "queries.json"
+        qrels_file = tmp_path / "qrels.csv"
+
+        queries_payload = [
+            {"query_id": "q1", "text": "تجنيد", "category": "formal_ar", "boolean": False},
+            {"query_id": "q2", "text": "بطاقة", "category": "formal_ar", "boolean": False},
+            {"query_id": "q3", "text": "تجنيد OR بطاقة", "category": "boolean", "boolean": True},
+            {"query_id": "q4", "text": "nonexistent_term_xyz", "category": "english", "boolean": False},
+        ]
+        queries_file.write_text(
+            json.dumps(queries_payload, ensure_ascii=False), encoding="utf-8"
+        )
+        qrels_file.write_text(
+            "query_id,doc_id,relevance\n"
+            "q1,proc_military_postpone,2\n"
+            "q2,proc_national_id,2\n"
+            "q2,proc_criminal_record,1\n"
+            "q3,proc_military_postpone,2\n"
+            "q3,proc_national_id,1\n"
+            "q4,proc_birth_cert,2\n",
+            encoding="utf-8",
+        )
+
+        report = evaluate_models(queries_file, qrels_file, toy_index, docs_by_id, k=3)
+        assert isinstance(report, EvaluationReport)
+        assert report.k == 3
+        assert set(report.per_query.keys()) == {"boolean", "tfidf", "bm25"}
+        assert set(report.summary.keys()) == {"boolean", "tfidf", "bm25"}
+        assert set(report.pr_curves.keys()) == {"boolean", "tfidf", "bm25"}
+
+        # All three models produce 11-point PR curves
+        for model in ("boolean", "tfidf", "bm25"):
+            assert len(report.pr_curves[model]) == 11
+            assert set(report.summary[model].keys()) == {"P@K", "Recall", "F1", "MAP", "NDCG@K"}
+            for metric_val in report.summary[model].values():
+                assert 0.0 <= metric_val <= 1.0
+
+        # Boolean order is ascending doc_id (D11)
+        bool_q3 = report.retrieved["boolean"]["q3"]
+        assert bool_q3 == sorted(bool_q3)
+
+        # Diagnostic fields populated for analyze_failures
+        assert report.query_texts["q1"] == "تجنيد"
+        assert report.relevant["q2"] == ["proc_criminal_record", "proc_national_id"]
+
+        # Report round-trips cleanly through JSON with Arabic preserved
+        restored = EvaluationReport.from_dict(
+            json.loads(json.dumps(report.to_dict(), ensure_ascii=False))
+        )
+        assert restored == report
+
+    def test_evaluate_models_handles_empty_files_and_malformed_boolean(
+        self, tmp_path: Path, toy_index, toy_docs
+    ) -> None:
+        docs_by_id = {d.doc_id: d for d in toy_docs}
+        q_empty = tmp_path / "empty_q.json"
+        r_empty = tmp_path / "empty_r.csv"
+        q_empty.write_text("[]", encoding="utf-8")
+        r_empty.write_text("query_id,doc_id,relevance\n", encoding="utf-8")
+
+        empty_report = evaluate_models(q_empty, r_empty, toy_index, docs_by_id, k=5)
+        for model in ("boolean", "tfidf", "bm25"):
+            assert empty_report.summary[model]["MAP"] == 0.0
+            assert len(empty_report.pr_curves[model]) == 11
+
+        # Malformed Boolean syntax should not crash evaluate_models
+        q_bad = tmp_path / "bad_q.json"
+        q_bad.write_text(
+            json.dumps([{"query_id": "qb", "text": "((AND", "category": "boolean", "boolean": True}]),
+            encoding="utf-8",
+        )
+        bad_report = evaluate_models(q_bad, r_empty, toy_index, docs_by_id, k=5)
+        assert bad_report.retrieved["boolean"]["qb"] == []
+
+
+class TestAnalyzeFailures:
+    def test_flags_low_precision_and_low_recall_with_missed_docs_and_reasons(self) -> None:
+        report = EvaluationReport(
+            k=5,
+            per_query={
+                "bm25": {
+                    "q_good": QueryMetrics(k=5, precision_at_k=0.6, recall=0.8, f1=0.68, average_precision=0.75, ndcg_at_k=0.8),
+                    "q_zero": QueryMetrics(k=5, precision_at_k=0.0, recall=0.0, f1=0.0, average_precision=0.0, ndcg_at_k=0.0),
+                    "q_low_rec": QueryMetrics(k=5, precision_at_k=0.4, recall=0.25, f1=0.307, average_precision=0.25, ndcg_at_k=0.3),
+                    "q_low_p": QueryMetrics(k=5, precision_at_k=0.2, recall=1.0, f1=0.333, average_precision=0.5, ndcg_at_k=0.5),
+                },
+                "boolean": {
+                    "q_zero": QueryMetrics(k=5, precision_at_k=0.0, recall=0.0, f1=0.0, average_precision=0.0, ndcg_at_k=0.0),
+                },
+            },
+            query_texts={
+                "q_good": "تجديد بطاقة",
+                "q_zero": "3ayez fish w tashbeeh",
+                "q_low_rec": "استخراج جواز سفر",
+                "q_low_p": "شهادة ميلاد",
+            },
+            retrieved={
+                "bm25": {
+                    "q_good": ["d1", "d2"],
+                    "q_zero": [],
+                    "q_low_rec": ["d1", "d9"],
+                    "q_low_p": ["d9", "d8", "d7", "d6", "d1", "d2"],
+                },
+                "boolean": {
+                    "q_zero": [],
+                },
+            },
+            relevant={
+                "q_good": ["d1", "d2"],
+                "q_zero": ["proc_criminal_record"],
+                "q_low_rec": ["d1", "d2", "d3", "d4"],
+                "q_low_p": ["d1", "d2"],
+            },
+        )
+
+        failures = analyze_failures(report)
+        assert all(isinstance(f, FailureCase) for f in failures)
+
+        # q_good must NOT be flagged (P@5=0.6 >= 0.4 and Recall=0.8 >= 0.5)
+        flagged_pairs = {(f.model, f.query_id) for f in failures}
+        assert ("bm25", "q_good") not in flagged_pairs
+        assert flagged_pairs == {
+            ("bm25", "q_zero"),
+            ("bm25", "q_low_rec"),
+            ("bm25", "q_low_p"),
+            ("boolean", "q_zero"),
+        }
+
+        by_key = {(f.model, f.query_id): f for f in failures}
+        assert by_key[("bm25", "q_zero")].missed_doc_ids == ["proc_criminal_record"]
+        assert by_key[("bm25", "q_zero")].query_text == "3ayez fish w tashbeeh"
+        assert "Franco" in by_key[("bm25", "q_zero")].reason
+        assert by_key[("bm25", "q_low_rec")].missed_doc_ids == ["d2", "d3", "d4"]
+        assert by_key[("bm25", "q_low_p")].missed_doc_ids == ["d2"]  # ranked 6th, below top-5
+        assert "Boolean" in by_key[("boolean", "q_zero")].reason
+
+
+def test_evaluator_module_layer_purity() -> None:
+    source = Path(evaluator_module.__file__).read_text(encoding="utf-8")
+    imports = [
+        line.strip()
+        for line in source.splitlines()
+        if line.lstrip().startswith(("import ", "from "))
+    ]
+    forbidden = ("PySide6", "pyqtgraph", "ui.", "tests", "core.indexer", "core.ingestion")
+    assert not [line for line in imports if any(f in line for f in forbidden)]
+    # Verify explicit encoding="utf-8" on any file read calls
+    for line in source.splitlines():
+        if "read_text(" in line or "open(" in line:
+            assert 'encoding="utf-8"' in line
