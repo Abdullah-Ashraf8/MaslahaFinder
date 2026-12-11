@@ -432,6 +432,21 @@ def test_issue_21_models_round_trip_with_arabic_and_nested_trees() -> None:
     restored_report = EvaluationReport.from_dict(json.loads(json.dumps(report.to_dict(), ensure_ascii=False)))
     assert restored_report == report
 
+    report_with_diag = EvaluationReport(
+        k=5,
+        per_query={"bm25": {"q1": qm}},
+        summary={"bm25": {"P@K": 0.8, "Recall": 1.0, "F1": 0.888889, "MAP": 0.9, "NDCG@K": 0.92}},
+        pr_curves={"bm25": [(0.5, 1.0), (1.0, 0.8)]},
+        query_texts={"q1": "تأجيل التجنيد للطلاب"},
+        retrieved={"bm25": {"q1": ["proc_military_postpone", "proc_enrollment"]}},
+        relevant={"q1": ["proc_military_postpone"]},
+    )
+    restored_diag = EvaluationReport.from_dict(
+        json.loads(json.dumps(report_with_diag.to_dict(), ensure_ascii=False))
+    )
+    assert restored_diag == report_with_diag
+    assert restored_diag.query_texts["q1"] == "تأجيل التجنيد للطلاب"
+
     fc = FailureCase("q2", "tfidf", "تأجيل التجنيد", 0.2, 0.4, ["proc_military_postpone"], "unmapped synonym")
     assert FailureCase.from_dict(json.loads(json.dumps(fc.to_dict(), ensure_ascii=False))) == fc
 
