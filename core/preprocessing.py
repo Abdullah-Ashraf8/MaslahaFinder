@@ -1,6 +1,6 @@
 """Bilingual (Arabic, English, Egyptian Franco-Arabic) text preprocessing pipeline.
 
-Implements Issue #4 (Decisions D6–D9):
+Implements Issues #4 & #5 (Decisions D6–D9):
 - NFKC Unicode normalization, diacritic/tatweel removal, Alef/Ya/Ta-Marbuta unification,
   and Arabic-Indic digit normalization.
 - Safe light stemming with minimum stem length >= 3 and stem_exceptions.txt protection.
@@ -8,18 +8,31 @@ Implements Issue #4 (Decisions D6–D9):
   numbers like 143 and 1994 are never mapped to letters).
 - Query-only weighted synonym expansion (original = 1.0, synonym = 0.5).
 - Paired Two-Function pattern (`preprocess_text` + `trace_preprocess_text`).
+- PrefixTrie autocomplete and Levenshtein spelling correction (`suggest_correction`, `build_trie`).
 """
 
 from __future__ import annotations
 
+from collections import deque
 from collections.abc import Iterator
 from functools import lru_cache
 import json
 import re
 import unicodedata
+from typing import Any
 
-from core.models import TraceStep
+from core.models import DocTaxonomyItem, InvertedIndexProtocol, ProcedureDoc, TraceStep
 from core.paths import get_resource_path
+
+__all__ = [
+    "normalize_arabic",
+    "stem_token",
+    "preprocess_text",
+    "trace_preprocess_text",
+    "PrefixTrie",
+    "suggest_correction",
+    "build_trie",
+]
 
 # Arabic diacritics (tashkeel + superscript alef) and tatweel (kashida)
 _DIACRITICS_AND_TATWEEL_RE = re.compile(r"[\u0640\u064B-\u065F\u0670]")
@@ -611,3 +624,173 @@ def trace_preprocess_text(
         expand_synonyms=expand_synonyms,
         is_query=is_query,
     )
+
+
+# --------------------------------------------------------------------------- #
+# Issue #5: PrefixTrie Autocomplete & Levenshtein "Did you mean?"
+# --------------------------------------------------------------------------- #
+class _TrieNode:
+    """Internal node for `PrefixTrie`."""
+
+    __slots__ = ("children", "labels")
+
+    def __init__(self) -> None:
+        self.children: dict[str, _TrieNode] = {}
+        self.labels: list[str] = []
+
+
+class PrefixTrie:
+    """In-memory prefix trie supporting normalized Arabic & English autocomplete."""
+
+    def __init__(self) -> None:
+        self._root = _TrieNode()
+
+    def insert(self, term: str, display_label: str | None = None) -> None:
+        """Index ``term`` (normalized) and associate ``display_label`` at its leaf."""
+        raw_term = (term or "").strip()
+        if not raw_term:
+            return
+        key = normalize_arabic(raw_term).strip()
+        if not key:
+            return
+
+        label = (
+            display_label.strip()
+            if (display_label is not None and display_label.strip())
+            else raw_term
+        )
+
+        node = self._root
+        for ch in key:
+            nxt = node.children.get(ch)
+            if nxt is None:
+                nxt = _TrieNode()
+                node.children[ch] = nxt
+            node = nxt
+
+        if label not in node.labels:
+            node.labels.append(label)
+
+    def autocomplete(self, prefix: str, limit: int = 8) -> list[str]:
+        """Return up to ``limit`` display labels matching ``prefix`` in BFS order."""
+        if limit <= 0:
+            return []
+        key = normalize_arabic((prefix or "").strip()).strip()
+        if not key:
+            return []
+
+        node = self._root
+        for ch in key:
+            nxt = node.children.get(ch)
+            if nxt is None:
+                return []
+            node = nxt
+
+        results: list[str] = []
+        seen: set[str] = set()
+        queue: deque[_TrieNode] = deque([node])
+
+        while queue and len(results) < limit:
+            curr = queue.popleft()
+            for lbl in curr.labels:
+                if lbl not in seen:
+                    seen.add(lbl)
+                    results.append(lbl)
+                    if len(results) >= limit:
+                        return results
+            for ch in sorted(curr.children.keys()):
+                queue.append(curr.children[ch])
+
+        return results
+
+
+def _levenshtein_distance(source: str, target: str) -> int:
+    """Compute exact Levenshtein edit distance between two strings."""
+    if source == target:
+        return 0
+    if not source:
+        return len(target)
+    if not target:
+        return len(source)
+
+    if len(source) < len(target):
+        source, target = target, source
+
+    previous_row = list(range(len(target) + 1))
+    for i, s_char in enumerate(source, start=1):
+        current_row = [i]
+        for j, t_char in enumerate(target, start=1):
+            insert_cost = current_row[j - 1] + 1
+            delete_cost = previous_row[j] + 1
+            replace_cost = previous_row[j - 1] + (0 if s_char == t_char else 1)
+            current_row.append(min(insert_cost, delete_cost, replace_cost))
+        previous_row = current_row
+    return previous_row[-1]
+
+
+def suggest_correction(
+    token: str,
+    vocabulary: set[str],
+    max_distance: int = 2,
+) -> str | None:
+    """Return the closest vocabulary term within ``max_distance`` edits, or ``None``."""
+    raw = (token or "").strip()
+    norm_token = normalize_arabic(raw).strip()
+    if not norm_token or not vocabulary or max_distance < 0:
+        return None
+
+    if raw in vocabulary:
+        return raw
+    if norm_token in vocabulary:
+        return norm_token
+
+    best_candidate: str | None = None
+    best_distance = max_distance + 1
+
+    for candidate in sorted(vocabulary):
+        norm_cand = normalize_arabic(candidate).strip()
+        if not norm_cand:
+            continue
+        if abs(len(norm_cand) - len(norm_token)) > max_distance:
+            continue
+        dist = _levenshtein_distance(norm_token, norm_cand)
+        if dist < best_distance:
+            best_distance = dist
+            best_candidate = candidate
+            if dist == 0:
+                break
+
+    return best_candidate if best_distance <= max_distance else None
+
+
+def build_trie(
+    index: InvertedIndexProtocol,
+    docs: list[ProcedureDoc] | dict[str, ProcedureDoc],
+    taxonomy: dict[str, DocTaxonomyItem] | list[DocTaxonomyItem],
+) -> PrefixTrie:
+    """Populate a `PrefixTrie` from procedure titles, taxonomy names/aliases, and index terms."""
+    trie = PrefixTrie()
+
+    doc_iterable: Any = docs.values() if isinstance(docs, dict) else docs
+    for doc in doc_iterable:
+        if doc.title_ar:
+            trie.insert(doc.title_ar, doc.title_ar)
+        if doc.title_en:
+            trie.insert(doc.title_en, doc.title_en)
+
+    tax_iterable: Any = taxonomy.values() if isinstance(taxonomy, dict) else taxonomy
+    for item in tax_iterable:
+        if item.name_ar:
+            trie.insert(item.name_ar, item.name_ar)
+        if item.name_en:
+            trie.insert(item.name_en, item.name_en)
+        for alias in item.aliases:
+            if alias:
+                trie.insert(alias, alias)
+
+    if index is not None:
+        for term in sorted(index.vocabulary()):
+            if term:
+                trie.insert(term, term)
+
+    return trie

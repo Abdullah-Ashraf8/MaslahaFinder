@@ -1,409 +1,349 @@
-"""My Documents Wallet panel for MaslahaFinder (GitHub Issue #15).
+"""My Documents Wallet checklist view with live UTF-8 persistence and readiness tracking.
 
-Displays a bilingual (Arabic, English, and aliases) checklist of canonical
-documents from ``doc_taxonomy.json``, supports live filtering and batch
-Select All / Clear All actions, persists every change via
-``retrieval.wallet_ranker.save_wallet()`` to ``user_data_path("wallet_state.json")``,
-and emits ``wallet_changed`` so downstream views refresh automatically.
-
-Architectural boundary: contains zero IR math, normalization, stemming, or
-ranking logic.
+Strictly UI-only: persists owned document IDs via ``retrieval.wallet_ranker`` and
+emits ``wallet_changed`` on every change.
 """
 
 from __future__ import annotations
 
-import json
-from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
+    QCheckBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QListWidget,
-    QListWidgetItem,
+    QProgressBar,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
 
-from core.models import DocTaxonomyItem, WalletItem
-from core.paths import get_resource_path, user_data_path
+from core.models import DocTaxonomyItem
+from core.paths import user_data_path
 from retrieval.wallet_ranker import load_wallet, save_wallet
 
-__all__ = ["WalletPanel", "WALLET_STATE_FILENAME"]
+__all__ = ["WalletPanel"]
 
-WALLET_STATE_FILENAME = "wallet_state.json"
-DEFAULT_TAXONOMY_REL_PATH = "data/corpus/doc_taxonomy.json"
+_WALLET_STRINGS: dict[str, dict[str, str]] = {
+    "ar": {
+        "title": "محفظة المستندات الشخصية",
+        "subtitle": "حدّد المستندات والوثائق المتوفرة لديك حالياً لحساب نسبة جاهزيتك تلقائياً وتقليل خطوات الإجراءات.",
+        "progress_fmt": "تمتلك {owned} من أصل {total} مستند ({pct}%)",
+        "filter_placeholder": "تصفية المستندات بالاسم العربي أو الإنجليزي أو المسميات الشائعة...",
+        "select_all": "تحديد الكل",
+        "clear_all": "إلغاء تحديد الكل",
+        "aliases_prefix": "مسميات شائعة: ",
+    },
+    "en": {
+        "title": "My Documents Wallet",
+        "subtitle": "Check the documents you already possess to automatically compute procedure readiness and skip completed steps.",
+        "progress_fmt": "Owned {owned} of {total} documents ({pct}%)",
+        "filter_placeholder": "Filter documents by Arabic name, English name, or aliases...",
+        "select_all": "Select All",
+        "clear_all": "Clear All",
+        "aliases_prefix": "Aliases: ",
+    },
+}
 
 
-def _coerce_taxonomy_map(
-    taxonomy: Mapping[str, DocTaxonomyItem] | Iterable[DocTaxonomyItem] | None,
-) -> dict[str, DocTaxonomyItem]:
-    """Normalize supported taxonomy inputs into an ordered ``doc_id -> item`` dict."""
-    if taxonomy is None:
-        return _load_default_taxonomy()
-    if isinstance(taxonomy, Mapping):
-        return {
-            str(doc_id): (
-                item if isinstance(item, DocTaxonomyItem) else DocTaxonomyItem.from_dict(item)
+class _WalletRowWidget(QFrame):
+    """Spacious two-line checklist row with primary title and secondary alias chips."""
+
+    def __init__(self, item: DocTaxonomyItem, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.item = item
+        self.setObjectName("wallet_item_row")
+        self.setStyleSheet(
+            "QFrame#wallet_item_row {"
+            "  background-color: #FFFFFF;"
+            "  border: 1px solid #CBD5E1;"
+            "  border-radius: 8px;"
+            "}"
+            "QFrame#wallet_item_row:hover {"
+            "  border-color: #0D9488;"
+            "  background-color: #F8FAFC;"
+            "}"
+        )
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(6)
+
+        self.checkbox = QCheckBox(self)
+        self.checkbox.setObjectName(f"wallet_check_{item.doc_id}")
+        self.checkbox.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.checkbox.setStyleSheet(
+            "QCheckBox { font-size: 14px; font-weight: 700; color: #0B1F3A; spacing: 10px; }"
+            "QCheckBox::indicator { width: 18px; height: 18px; border-radius: 4px; "
+            "  border: 1px solid #94A3B8; background-color: #FFFFFF; }"
+            "QCheckBox::indicator:checked { background-color: #0F766E; border-color: #0F766E; }"
+        )
+        layout.addWidget(self.checkbox)
+
+        # Line 2: Secondary language title + formatted alias chips
+        meta_row = QHBoxLayout()
+        meta_row.setContentsMargins(28, 0, 28, 0)
+        meta_row.setSpacing(6)
+
+        self.secondary_label = QLabel(self)
+        self.secondary_label.setStyleSheet(
+            "font-size: 12px; font-weight: 600; color: #475569; background: transparent;"
+        )
+        meta_row.addWidget(self.secondary_label)
+
+        for alias in item.aliases[:5]:
+            chip = QLabel(alias, self)
+            chip.setStyleSheet(
+                "background-color: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; "
+                "border-radius: 5px; padding: 1px 7px; font-size: 11px; font-weight: 600;"
             )
-            for doc_id, item in taxonomy.items()
-        }
-    result: dict[str, DocTaxonomyItem] = {}
-    for raw in taxonomy:
-        item = raw if isinstance(raw, DocTaxonomyItem) else DocTaxonomyItem.from_dict(raw)
-        result[item.doc_id] = item
-    return result
+            meta_row.addWidget(chip)
 
+        meta_row.addStretch(1)
+        layout.addLayout(meta_row)
 
-def _load_default_taxonomy() -> dict[str, DocTaxonomyItem]:
-    """Read bundled ``data/corpus/doc_taxonomy.json`` if available on disk."""
-    taxonomy_path = get_resource_path(DEFAULT_TAXONOMY_REL_PATH)
-    if not taxonomy_path.is_file():
-        return {}
-    try:
-        payload = json.loads(taxonomy_path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
-
-    records = payload.get("taxonomy", payload) if isinstance(payload, Mapping) else payload
-    if not isinstance(records, list):
-        return {}
-
-    items: dict[str, DocTaxonomyItem] = {}
-    for entry in records:
-        if isinstance(entry, Mapping):
-            item = DocTaxonomyItem.from_dict(entry)
-            items[item.doc_id] = item
-    return items
+    def retranslate_ui(self, lang: str) -> None:
+        if lang == "ar":
+            self.checkbox.setText(self.item.name_ar)
+            self.secondary_label.setText(self.item.name_en)
+        else:
+            self.checkbox.setText(self.item.name_en)
+            self.secondary_label.setText(self.item.name_ar)
 
 
 class WalletPanel(QWidget):
-    """Interactive checklist allowing users to mark owned prerequisite documents."""
+    """Interactive checklist of canonical documents persisted to ``wallet_state.json``."""
 
-    wallet_changed = Signal(object)  # Emits set[str] of currently owned doc_ids
+    wallet_changed = Signal(object)
 
     def __init__(
         self,
-        taxonomy: Mapping[str, DocTaxonomyItem] | Iterable[DocTaxonomyItem] | None = None,
-        *,
+        taxonomy: dict[str, DocTaxonomyItem] | list[DocTaxonomyItem],
+        owned_doc_ids: set[str] | list[str] | None = None,
         wallet_path: Path | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self.setObjectName("walletPanel")
-        self.setFont(QFont("Cairo", 10))
+        self.setObjectName("WalletPanel")
 
-        self._wallet_path: Path = (
-            Path(wallet_path)
-            if wallet_path is not None
-            else user_data_path(WALLET_STATE_FILENAME)
-        )
-        self._taxonomy: dict[str, DocTaxonomyItem] = _coerce_taxonomy_map(taxonomy)
-        self._items_by_id: dict[str, QListWidgetItem] = {}
+        if isinstance(taxonomy, dict):
+            self.taxonomy: dict[str, DocTaxonomyItem] = dict(taxonomy)
+        else:
+            self.taxonomy = {item.doc_id: item for item in taxonomy}
 
-        persisted_ids = load_wallet(self._wallet_path)
-        self._owned_doc_ids: set[str] = {
-            doc_id for doc_id in persisted_ids if doc_id in self._taxonomy
-        }
+        self._wallet_path: Path = wallet_path or user_data_path("wallet_state.json")
+        if owned_doc_ids is not None:
+            self._owned_doc_ids: set[str] = set(owned_doc_ids)
+        else:
+            self._owned_doc_ids = set(load_wallet(self._wallet_path))
+
+        self._lang: str = "ar"
+        self.checkboxes: dict[str, QCheckBox] = {}
+        self._rows: dict[str, _WalletRowWidget] = {}
 
         self._build_ui()
-        self._rebuild_checklist()
+        self.retranslate_ui("ar")
+        self._update_summary()
 
     # ------------------------------------------------------------------ #
     # UI Construction
     # ------------------------------------------------------------------ #
     def _build_ui(self) -> None:
-        root_layout = QVBoxLayout(self)
-        root_layout.setContentsMargins(12, 12, 12, 12)
-        root_layout.setSpacing(8)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(6, 6, 6, 6)
+        root.setSpacing(12)
 
-        self.header_label = QLabel("محفظة مستنداتي  |  My Documents Wallet", self)
-        self.header_label.setObjectName("walletHeaderLabel")
-        header_font = QFont("Cairo", 12)
-        header_font.setBold(True)
-        self.header_label.setFont(header_font)
-        root_layout.addWidget(self.header_label)
+        # Elevated Summary Card
+        summary_card = QFrame(self)
+        summary_card.setObjectName("wallet_summary_card")
+        summary_layout = QVBoxLayout(summary_card)
+        summary_layout.setContentsMargins(18, 14, 18, 14)
+        summary_layout.setSpacing(10)
 
-        self.subtitle_label = QLabel(
-            "حدد المستندات المتوفرة لديك لحساب جاهزية الإجراءات / "
-            "Check documents you already hold to compute procedure readiness",
-            self,
+        top_row = QHBoxLayout()
+        top_row.setSpacing(12)
+
+        text_col = QVBoxLayout()
+        text_col.setSpacing(3)
+
+        self.title_label = QLabel(summary_card)
+        self.title_label.setStyleSheet(
+            "font-size: 17px; font-weight: 700; color: #0B1F3A; background: transparent;"
         )
-        self.subtitle_label.setObjectName("walletSubtitleLabel")
+        text_col.addWidget(self.title_label)
+
+        self.subtitle_label = QLabel(summary_card)
         self.subtitle_label.setWordWrap(True)
-        root_layout.addWidget(self.subtitle_label)
+        self.subtitle_label.setStyleSheet(
+            "font-size: 12px; color: #475569; background: transparent;"
+        )
+        text_col.addWidget(self.subtitle_label)
 
-        self.summary_label = QLabel(self)
-        self.summary_label.setObjectName("walletSummaryLabel")
-        summary_font = QFont("Cairo", 10)
-        summary_font.setBold(True)
-        self.summary_label.setFont(summary_font)
-        root_layout.addWidget(self.summary_label)
+        top_row.addLayout(text_col, stretch=1)
 
-        self.filter_input = QLineEdit(self)
-        self.filter_input.setObjectName("walletFilterInput")
+        self.select_all_btn = QPushButton(summary_card)
+        self.select_all_btn.setObjectName("primary_btn")
+        self.select_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.select_all_btn.clicked.connect(self.select_all)
+        top_row.addWidget(self.select_all_btn)
+
+        self.clear_all_btn = QPushButton(summary_card)
+        self.clear_all_btn.setObjectName("secondary_btn")
+        self.clear_all_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.clear_all_btn.clicked.connect(self.clear_all)
+        top_row.addWidget(self.clear_all_btn)
+
+        summary_layout.addLayout(top_row)
+
+        # Owned Progress Label + Bar
+        self.progress_label = QLabel(summary_card)
+        self.progress_label.setStyleSheet(
+            "font-size: 13px; font-weight: 700; color: #0F766E; background: transparent;"
+        )
+        summary_layout.addWidget(self.progress_label)
+
+        self.owned_progress_bar = QProgressBar(summary_card)
+        self.owned_progress_bar.setObjectName("wallet_progress_bar")
+        self.owned_progress_bar.setRange(0, max(1, len(self.taxonomy)))
+        self.owned_progress_bar.setFixedHeight(12)
+        self.owned_progress_bar.setTextVisible(False)
+        summary_layout.addWidget(self.owned_progress_bar)
+
+        # Filter Box
+        self.filter_input = QLineEdit(summary_card)
+        self.filter_input.setObjectName("wallet_filter_input")
         self.filter_input.setClearButtonEnabled(True)
-        self.filter_input.setPlaceholderText(
-            "ابحث باسم المستند أو الاسم الشائع... / Filter by Arabic, English, or alias..."
-        )
-        self.filter_input.textChanged.connect(self.apply_filter)
-        root_layout.addWidget(self.filter_input)
+        self.filter_input.setMinimumHeight(34)
+        self.filter_input.textChanged.connect(self._apply_filter)
+        summary_layout.addWidget(self.filter_input)
 
-        controls_layout = QHBoxLayout()
-        controls_layout.setSpacing(8)
+        root.addWidget(summary_card)
 
-        self.select_all_button = QPushButton("تحديد الكل  |  Select All", self)
-        self.select_all_button.setObjectName("walletSelectAllButton")
-        self.select_all_button.clicked.connect(self.select_all)
-        controls_layout.addWidget(self.select_all_button)
+        # Scrollable Checklist
+        self.scroll_area = QScrollArea(self)
+        self.scroll_area.setObjectName("wallet_scroll_area")
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
-        self.clear_all_button = QPushButton("مسح الكل  |  Clear All", self)
-        self.clear_all_button.setObjectName("walletClearAllButton")
-        self.clear_all_button.clicked.connect(self.clear_all)
-        controls_layout.addWidget(self.clear_all_button)
+        list_container = QWidget(self.scroll_area)
+        list_container.setObjectName("wallet_list_container")
+        self.list_layout = QVBoxLayout(list_container)
+        self.list_layout.setContentsMargins(2, 2, 2, 12)
+        self.list_layout.setSpacing(8)
 
-        root_layout.addLayout(controls_layout)
-
-        self.checklist = QListWidget(self)
-        self.checklist.setObjectName("walletChecklist")
-        self.checklist.setAlternatingRowColors(True)
-        self.checklist.setWordWrap(True)
-        self.checklist.setStyleSheet(
-            "QListWidget::item { padding: 6px 8px; }"
-        )
-        self.checklist.itemChanged.connect(self._on_item_changed)
-        root_layout.addWidget(self.checklist, stretch=1)
-
-    def _rebuild_checklist(self) -> None:
-        """Populate ``QListWidget`` rows from ``self._taxonomy`` and ``self._owned_doc_ids``."""
-        self.checklist.blockSignals(True)
-        self.checklist.clear()
-        self._items_by_id.clear()
-
-        for doc_id, item in self._taxonomy.items():
-            primary = f"{item.name_ar} — {item.name_en}"
-            if item.aliases:
-                aliases_joined = "، ".join(item.aliases)
-                display_text = f"{primary}\n{aliases_joined}"
-            else:
-                display_text = primary
-
-            list_item = QListWidgetItem(display_text)
-            list_item.setFlags(
-                list_item.flags()
-                | Qt.ItemFlag.ItemIsUserCheckable
-                | Qt.ItemFlag.ItemIsEnabled
-                | Qt.ItemFlag.ItemIsSelectable
+        sorted_items = sorted(self.taxonomy.values(), key=lambda x: x.doc_id)
+        for item in sorted_items:
+            row = _WalletRowWidget(item, parent=list_container)
+            row.checkbox.setChecked(item.doc_id in self._owned_doc_ids)
+            row.checkbox.toggled.connect(
+                lambda checked, did=item.doc_id: self._on_item_toggled(did, checked)
             )
-            is_owned = doc_id in self._owned_doc_ids
-            list_item.setCheckState(
-                Qt.CheckState.Checked if is_owned else Qt.CheckState.Unchecked
-            )
-            list_item.setData(Qt.ItemDataRole.UserRole, doc_id)
+            self.checkboxes[item.doc_id] = row.checkbox
+            self._rows[item.doc_id] = row
+            self.list_layout.addWidget(row)
 
-            haystack = " ".join(
-                [doc_id, item.name_ar, item.name_en, *item.aliases]
-            ).casefold()
-            list_item.setData(Qt.ItemDataRole.UserRole + 1, haystack)
-
-            tooltip_lines = [
-                f"{item.name_ar} ({item.name_en})",
-                f"ID: {doc_id}",
-            ]
-            if item.aliases:
-                tooltip_lines.append("Aliases: " + ", ".join(item.aliases))
-            if item.produced_by_proc_id:
-                tooltip_lines.append(f"Issued by: {item.produced_by_proc_id}")
-            list_item.setToolTip("\n".join(tooltip_lines))
-
-            self.checklist.addItem(list_item)
-            self._items_by_id[doc_id] = list_item
-
-        self.checklist.blockSignals(False)
-        self.apply_filter(self.filter_input.text())
+        self.list_layout.addStretch(1)
+        self.scroll_area.setWidget(list_container)
+        root.addWidget(self.scroll_area, stretch=1)
 
     # ------------------------------------------------------------------ #
-    # State Queries & Mutators
+    # Bilingual Retranslation
+    # ------------------------------------------------------------------ #
+    def retranslate_ui(self, lang: str) -> None:
+        """Update all WalletPanel headings, buttons, filter placeholder, and rows."""
+        self._lang = "en" if str(lang).lower().startswith("en") else "ar"
+        strings = _WALLET_STRINGS[self._lang]
+
+        self.title_label.setText(strings["title"])
+        self.subtitle_label.setText(strings["subtitle"])
+        self.filter_input.setPlaceholderText(strings["filter_placeholder"])
+        self.select_all_btn.setText(strings["select_all"])
+        self.clear_all_btn.setText(strings["clear_all"])
+
+        for row in self._rows.values():
+            row.retranslate_ui(self._lang)
+
+        self._update_summary()
+
+    # ------------------------------------------------------------------ #
+    # State Management & Persistence
     # ------------------------------------------------------------------ #
     @property
-    def wallet_path(self) -> Path:
-        """Return the ``wallet_state.json`` path managed by this panel."""
-        return self._wallet_path
-
     def owned_doc_ids(self) -> set[str]:
-        """Return a defensive copy of currently owned ``doc_id``s."""
         return set(self._owned_doc_ids)
 
-    def wallet_items(self) -> list[WalletItem]:
-        """Return ``WalletItem`` snapshots for all taxonomy documents in order."""
-        return [
-            WalletItem(
-                doc_id=doc_id,
-                name_ar=item.name_ar,
-                name_en=item.name_en,
-                owned=(doc_id in self._owned_doc_ids),
-            )
-            for doc_id, item in self._taxonomy.items()
-        ]
+    def get_owned_doc_ids(self) -> set[str]:
+        return set(self._owned_doc_ids)
 
-    def visible_doc_ids(self) -> list[str]:
-        """Return ``doc_id``s currently visible under the active filter."""
-        visible: list[str] = []
-        for idx in range(self.checklist.count()):
-            row = self.checklist.item(idx)
-            if row is not None and not row.isHidden():
-                doc_id = row.data(Qt.ItemDataRole.UserRole)
-                if isinstance(doc_id, str):
-                    visible.append(doc_id)
-        return visible
-
-    def item_for_doc_id(self, doc_id: str) -> QListWidgetItem | None:
-        """Return the ``QListWidgetItem`` corresponding to ``doc_id``, if any."""
-        return self._items_by_id.get(doc_id)
-
-    def set_taxonomy(
+    def set_owned_doc_ids(
         self,
-        taxonomy: Mapping[str, DocTaxonomyItem] | Iterable[DocTaxonomyItem],
+        owned_doc_ids: set[str] | list[str],
+        *,
+        persist: bool = False,
     ) -> None:
-        """Replace the displayed taxonomy and synchronize check states from disk."""
-        self._taxonomy = _coerce_taxonomy_map(taxonomy)
-        persisted_ids = load_wallet(self._wallet_path)
-        self._owned_doc_ids = {
-            doc_id for doc_id in persisted_ids if doc_id in self._taxonomy
-        }
-        self._rebuild_checklist()
-
-    def reload_wallet(self) -> set[str]:
-        """Reload saved wallet state from disk without emitting ``wallet_changed``."""
-        persisted_ids = load_wallet(self._wallet_path)
-        self._owned_doc_ids = {
-            doc_id for doc_id in persisted_ids if doc_id in self._taxonomy
-        }
-        self.checklist.blockSignals(True)
-        for doc_id, list_item in self._items_by_id.items():
-            list_item.setCheckState(
-                Qt.CheckState.Checked
-                if doc_id in self._owned_doc_ids
-                else Qt.CheckState.Unchecked
-            )
-        self.checklist.blockSignals(False)
+        self._owned_doc_ids = set(owned_doc_ids)
+        for doc_id, cb in self.checkboxes.items():
+            cb.blockSignals(True)
+            cb.setChecked(doc_id in self._owned_doc_ids)
+            cb.blockSignals(False)
         self._update_summary()
-        return self.owned_doc_ids()
+        if persist:
+            save_wallet(self._owned_doc_ids, self._wallet_path)
 
-    def set_doc_owned(self, doc_id: str, owned: bool) -> bool:
-        """Set the checked state of ``doc_id``; persists and emits if changed."""
-        list_item = self._items_by_id.get(doc_id)
-        if list_item is None:
-            return False
-        target_state = Qt.CheckState.Checked if owned else Qt.CheckState.Unchecked
-        if list_item.checkState() != target_state:
-            list_item.setCheckState(target_state)
-        return doc_id in self._owned_doc_ids
-
-    def toggle_doc(self, doc_id: str) -> bool:
-        """Toggle the owned state of ``doc_id``; persists and emits ``wallet_changed``."""
-        currently_owned = doc_id in self._owned_doc_ids
-        return self.set_doc_owned(doc_id, not currently_owned)
-
-    # ------------------------------------------------------------------ #
-    # Filter & Batch Actions
-    # ------------------------------------------------------------------ #
-    def apply_filter(self, text: str) -> int:
-        """Show checklist rows matching ``text`` across AR, EN, and aliases."""
-        needle = text.strip().casefold()
-        visible_count = 0
-
-        for idx in range(self.checklist.count()):
-            row = self.checklist.item(idx)
-            if row is None:
-                continue
-            haystack = str(row.data(Qt.ItemDataRole.UserRole + 1) or "")
-            matches = (not needle) or (needle in haystack)
-            row.setHidden(not matches)
-            if matches:
-                visible_count += 1
-
-        self._update_summary(visible_count=visible_count)
-        return visible_count
-
-    def select_all(self) -> None:
-        """Check all currently visible items, persist once, and emit ``wallet_changed``."""
-        old_owned = set(self._owned_doc_ids)
-        self.checklist.blockSignals(True)
-        for idx in range(self.checklist.count()):
-            row = self.checklist.item(idx)
-            if row is None or row.isHidden():
-                continue
-            doc_id = row.data(Qt.ItemDataRole.UserRole)
-            if isinstance(doc_id, str) and doc_id in self._taxonomy:
-                row.setCheckState(Qt.CheckState.Checked)
-                self._owned_doc_ids.add(doc_id)
-        self.checklist.blockSignals(False)
-
-        self._update_summary()
-        if self._owned_doc_ids != old_owned:
-            self._persist_and_emit()
-
-    def clear_all(self) -> None:
-        """Uncheck all currently visible items, persist once, and emit ``wallet_changed``."""
-        old_owned = set(self._owned_doc_ids)
-        self.checklist.blockSignals(True)
-        for idx in range(self.checklist.count()):
-            row = self.checklist.item(idx)
-            if row is None or row.isHidden():
-                continue
-            doc_id = row.data(Qt.ItemDataRole.UserRole)
-            if isinstance(doc_id, str):
-                row.setCheckState(Qt.CheckState.Unchecked)
-                self._owned_doc_ids.discard(doc_id)
-        self.checklist.blockSignals(False)
-
-        self._update_summary()
-        if self._owned_doc_ids != old_owned:
-            self._persist_and_emit()
-
-    # ------------------------------------------------------------------ #
-    # Internal Handlers
-    # ------------------------------------------------------------------ #
-    def _on_item_changed(self, list_item: QListWidgetItem) -> None:
-        doc_id = list_item.data(Qt.ItemDataRole.UserRole)
-        if not isinstance(doc_id, str) or doc_id not in self._taxonomy:
-            return
-
-        is_checked = list_item.checkState() == Qt.CheckState.Checked
-        if is_checked:
-            if doc_id in self._owned_doc_ids:
-                return
+    def _on_item_toggled(self, doc_id: str, checked: bool) -> None:
+        if checked:
             self._owned_doc_ids.add(doc_id)
         else:
-            if doc_id not in self._owned_doc_ids:
-                return
             self._owned_doc_ids.discard(doc_id)
+        self._persist_and_emit()
 
-        self._update_summary()
+    def select_all(self) -> None:
+        """Check every document in the taxonomy, persist, and emit ``wallet_changed``."""
+        self._owned_doc_ids = set(self.taxonomy.keys())
+        for cb in self.checkboxes.values():
+            cb.blockSignals(True)
+            cb.setChecked(True)
+            cb.blockSignals(False)
+        self._persist_and_emit()
+
+    def clear_all(self) -> None:
+        """Uncheck all documents, persist, and emit ``wallet_changed``."""
+        self._owned_doc_ids.clear()
+        for cb in self.checkboxes.values():
+            cb.blockSignals(True)
+            cb.setChecked(False)
+            cb.blockSignals(False)
         self._persist_and_emit()
 
     def _persist_and_emit(self) -> None:
-        snapshot = set(self._owned_doc_ids)
-        save_wallet(self._wallet_path, snapshot)
-        self.wallet_changed.emit(snapshot)
+        save_wallet(self._owned_doc_ids, self._wallet_path)
+        self._update_summary()
+        self.wallet_changed.emit(set(self._owned_doc_ids))
 
-    def _update_summary(self, *, visible_count: int | None = None) -> None:
-        total = len(self._taxonomy)
-        owned = len(self._owned_doc_ids)
-        if visible_count is None:
-            visible_count = len(self.visible_doc_ids())
+    def _update_summary(self) -> None:
+        total = len(self.taxonomy)
+        owned = len(self._owned_doc_ids & set(self.taxonomy.keys()))
+        pct = int(round((owned / total) * 100)) if total > 0 else 0
+        self.owned_progress_bar.setRange(0, max(1, total))
+        self.owned_progress_bar.setValue(owned)
+        self.progress_label.setText(
+            _WALLET_STRINGS[self._lang]["progress_fmt"].format(
+                owned=owned, total=total, pct=pct
+            )
+        )
 
-        if visible_count < total:
-            self.summary_label.setText(
-                f"المستندات المتوفرة: {owned} / {total} (المعروض: {visible_count})  |  "
-                f"Owned: {owned} / {total} (Showing: {visible_count})"
-            )
-        else:
-            self.summary_label.setText(
-                f"المستندات المتوفرة: {owned} / {total}  |  Owned: {owned} / {total}"
-            )
+    def _apply_filter(self, text: str) -> None:
+        needle = text.strip().lower()
+        for doc_id, row in self._rows.items():
+            if not needle:
+                row.setVisible(True)
+                continue
+            item = row.item
+            haystack = " ".join(
+                [item.doc_id, item.name_ar, item.name_en, *item.aliases]
+            ).lower()
+            row.setVisible(needle in haystack)

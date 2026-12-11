@@ -1,42 +1,29 @@
-"""IR X-Ray Inspector, pyqtgraph analytics charts & trace playback (Issue #17).
+"""IR X-Ray Inspector: Term Score Breakdown, Rocchio Deltas, pyqtgraph Charts, and Trace Player.
 
-Provides:
-* Per-term scoring inspector table (``term, TF, DF, IDF, field boosts,
-  term_score``) populated directly from ``SearchResult.term_details``, plus
-  Cosine norm / BM25 parameter header and Rocchio old-vs-new delta table.
-* Three Cairo-styled ``pyqtgraph`` charts (Top-20 IDF bar chart, Model
-  Comparison grouped bar chart, and 11-point Precision-Recall curves).
-* Failure Analysis table populated from ``retrieval.evaluator.analyze_failures``
-  (``FailureCase``) with optional asynchronous benchmark runner.
-* Interactive **Step / Next / Play / Pause / Reset** playback controller for
-  any ``trace_*`` generator yielding ``TraceStep`` snapshots.
-
-Architectural boundary: presentation & visualization only — zero IR math,
-normalization, stemming, scoring, or filtering logic.
+Strictly UI-only: zero tokenization, stemming, or IR scoring logic. Consumes
+precomputed ``SearchResult``, ``EvaluationReport``, ``FailureCase``, and ``TraceStep``
+objects produced by ``retrieval.*``.
 """
 
 from __future__ import annotations
 
+import csv
+import inspect
 import json
-import time
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
 import pyqtgraph as pg
-from PySide6.QtCore import Qt, QThreadPool, QTimer, Signal, Slot
-from PySide6.QtGui import QCloseEvent, QFont
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
-    QApplication,
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QPlainTextEdit,
     QPushButton,
-    QSplitter,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
@@ -45,6 +32,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import (
+    DocTaxonomyItem,
     EvaluationReport,
     FailureCase,
     InvertedIndexProtocol,
@@ -52,838 +40,972 @@ from core.models import (
     SearchResult,
     TraceStep,
 )
+from core.paths import get_resource_path
 from retrieval.evaluator import analyze_failures, evaluate_models
-from ui.main_window import AsyncTaskRunnable, load_cairo_font
-
-# Configure pyqtgraph for clean offscreen & desktop rendering (no OpenGL needed)
-pg.setConfigOptions(
-    useOpenGL=False,
-    antialias=True,
-    background="#FFFFFF",
-    foreground="#102A43",
-)
+from ui.main_window import load_cairo_font
 
 __all__ = ["XRayPanel"]
 
-_MODEL_COLORS: dict[str, str] = {
-    "boolean": "#64748B",
-    "tfidf": "#0284C7",
-    "bm25": "#0D9488",
+_XRAY_STRINGS: dict[str, dict[str, str]] = {
+    "ar": {
+        "result_label": "النتيجة المعروضة:",
+        "no_results_item": "لا توجد نتائج بحث نشطة بعد — ابحث أولاً أو شغّل التقييم",
+        "run_eval_btn": "تشغيل التقييم القياسي (Run Evaluation Benchmark)",
+        "tab_term_math": "تحليل الأوزان و Rocchio",
+        "tab_charts": "الرسوم البيانية (IDF & P-R)",
+        "tab_failures": "تحليل الإخفاقات (Failures)",
+        "tab_trace": "مشغّل تتبع الخطوات (Trace Player)",
+        "active_summary_empty": "نفّذ استعلام بحث في تبويب «البحث الذكي» لمزامنة درجات TF و DF و IDF تلقائياً هنا.",
+        "active_summary_fmt": "النموذج: {model}  |  الاستعلام: «{query}»  |  درجة IR: {ir:.4f}  |  الجاهزية: {ready:.0%}  |  النتيجة النهائية: {final:.4f}",
+        "term_section": "تفصيل درجات المصطلحات (TermScoreDetail)",
+        "rocchio_section": "تحديثات أوزان Rocchio (قبل وبعد التغذية الراجعة)",
+        "col_term": "المصطلح",
+        "col_type": "النوع",
+        "col_weight": "وزن التوسيع",
+        "col_tf": "TF",
+        "col_df": "DF",
+        "col_idf": "IDF",
+        "col_fields": "مساهمات الحقول",
+        "col_score": "درجة المصطلح",
+        "type_original": "أصلي",
+        "type_synonym": "مرادف",
+        "col_old_w": "الوزن السابق (q₀)",
+        "col_new_w": "الوزن الجديد (qₘ)",
+        "col_delta": "التغير (Δ)",
+        "idf_chart_title": "أعلى 20 مصطلحاً دلالياً حسب قيمة IDF (بدون الأرقام المجردة)",
+        "model_chart_title": "مقارنة أداء نماذج الاسترجاع (Boolean vs TF-IDF vs BM25)",
+        "pr_chart_title": "منحنى الدقة والاسترجاع (Precision-Recall Curve)",
+        "fail_qid": "رقم الاستعلام",
+        "fail_model": "النموذج",
+        "fail_query": "نص الاستعلام",
+        "fail_pk": "P@K",
+        "fail_recall": "Recall",
+        "fail_missed": "الوثائق المفقودة",
+        "fail_reason": "سبب الإخفاق التشخيصي",
+        "trace_step_btn": "خطوة تالية (Step / Next)",
+        "trace_play_btn": "تشغيل تلقائي (Play)",
+        "trace_stop_btn": "إيقاف (Stop)",
+        "trace_reset_btn": "إعادة الضبط",
+        "trace_status_empty": "لا يوجد مسار تتبع محمّل حالياً.",
+        "trace_status_fmt": "المسار: {label}  |  الخطوة المعروضة: {shown}  |  الحالة: {state}",
+        "trace_running": "قيد التشغيل...",
+        "trace_done": "اكتمل التتبع",
+        "trace_ready": "جاهز للمتابعة",
+        "col_step_idx": "#",
+        "col_stage": "المرحلة",
+        "col_desc": "وصف الخطوة",
+    },
+    "en": {
+        "result_label": "Inspected Result:",
+        "no_results_item": "No active search results yet — run a search or benchmark",
+        "run_eval_btn": "Run Evaluation Benchmark",
+        "tab_term_math": "Term Math & Rocchio",
+        "tab_charts": "IDF & Benchmark Charts",
+        "tab_failures": "Failure Analysis",
+        "tab_trace": "Trace Player",
+        "active_summary_empty": "Run a query in Smart Search to automatically stream TF, DF, IDF, and Rocchio metrics here.",
+        "active_summary_fmt": "Model: {model}  |  Query: \"{query}\"  |  IR Score: {ir:.4f}  |  Readiness: {ready:.0%}  |  Final Score: {final:.4f}",
+        "term_section": "Per-Term Score Breakdown (TermScoreDetail)",
+        "rocchio_section": "Rocchio Query Vector Deltas (Before vs. After Feedback)",
+        "col_term": "Term",
+        "col_type": "Origin",
+        "col_weight": "Exp. Weight",
+        "col_tf": "TF",
+        "col_df": "DF",
+        "col_idf": "IDF",
+        "col_fields": "Field Contributions",
+        "col_score": "Term Score",
+        "type_original": "Original",
+        "type_synonym": "Synonym",
+        "col_old_w": "Old Weight (q₀)",
+        "col_new_w": "New Weight (qₘ)",
+        "col_delta": "Delta (Δ)",
+        "idf_chart_title": "Top 20 Domain Terms by IDF (Non-Numeric Tokens)",
+        "model_chart_title": "Retrieval Model Benchmark Comparison (Boolean vs TF-IDF vs BM25)",
+        "pr_chart_title": "Interpolated Precision-Recall Curve",
+        "fail_qid": "Query ID",
+        "fail_model": "Model",
+        "fail_query": "Query Text",
+        "fail_pk": "P@K",
+        "fail_recall": "Recall",
+        "fail_missed": "Missed Doc IDs",
+        "fail_reason": "Diagnostic Reason",
+        "trace_step_btn": "Step / Next",
+        "trace_play_btn": "Play",
+        "trace_stop_btn": "Stop",
+        "trace_reset_btn": "Reset",
+        "trace_status_empty": "No execution trace loaded.",
+        "trace_status_fmt": "Trace: {label}  |  Steps shown: {shown}  |  State: {state}",
+        "trace_running": "Playing...",
+        "trace_done": "Completed",
+        "trace_ready": "Paused / Ready",
+        "col_step_idx": "#",
+        "col_stage": "Stage",
+        "col_desc": "Step Description",
+    },
 }
-_MODEL_LABELS: dict[str, str] = {
-    "boolean": "Boolean",
-    "tfidf": "TF-IDF Cosine",
-    "bm25": "BM25",
-}
-_SUMMARY_METRICS: tuple[str, ...] = ("P@K", "Recall", "F1", "MAP", "NDCG@K")
 
 
-def _style_plot_with_cairo(
-    plot: pg.PlotWidget,
-    title: str,
-    *,
-    x_label: str,
-    y_label: str,
-    cairo_font: QFont,
+def _configure_table_headers(
+    table: QTableWidget,
+    stretch_cols: tuple[int, ...],
 ) -> None:
-    """Apply Cairo font and readable colors to a ``pyqtgraph.PlotWidget``."""
-    plot.setFont(cairo_font)
-    plot.setBackground("#FFFFFF")
-    plot.showGrid(x=True, y=True, alpha=0.25)
+    """Apply generous header padding and resize modes so RTL headers never clip."""
+    header = table.horizontalHeader()
+    header.setDefaultAlignment(Qt.AlignmentFlag.AlignCenter)
+    header.setMinimumHeight(36)
+    header.setStretchLastSection(False)
+    for col in range(table.columnCount()):
+        mode = (
+            QHeaderView.ResizeMode.Stretch
+            if col in stretch_cols
+            else QHeaderView.ResizeMode.ResizeToContents
+        )
+        header.setSectionResizeMode(col, mode)
 
-    family = cairo_font.family()
-    plot.setTitle(
-        f'<span style="font-family:\'{family}\'; font-size:11pt; '
-        f'font-weight:bold; color:#102A43;">{title}</span>'
+
+def _resolve_eval_files() -> tuple[Path | None, Path | None]:
+    """Locate queries.json and qrels.(csv|json) across bundled eval paths."""
+    query_candidates = [
+        "data/eval/queries.json",
+        "data/corpus/eval/queries.json",
+    ]
+    qrels_candidates = [
+        "data/eval/qrels.json",
+        "data/eval/qrels.csv",
+        "data/corpus/eval/qrels.json",
+        "data/corpus/eval/qrels.csv",
+    ]
+    queries_path: Path | None = None
+    for rel in query_candidates:
+        cand = get_resource_path(rel)
+        if cand.exists():
+            queries_path = cand
+            break
+
+    qrels_path: Path | None = None
+    for rel in qrels_candidates:
+        cand = get_resource_path(rel)
+        if cand.exists():
+            qrels_path = cand
+            break
+
+    return queries_path, qrels_path
+
+
+def _load_eval_dataset(
+    queries_path: Path,
+    qrels_path: Path,
+) -> tuple[list[dict[str, Any]], dict[str, dict[str, int]]]:
+    """Parse queries.json and qrels.(csv|json) using explicit UTF-8 encoding."""
+    raw_queries = json.loads(queries_path.read_text(encoding="utf-8"))
+    queries: list[dict[str, Any]] = (
+        raw_queries if isinstance(raw_queries, list) else raw_queries.get("queries", [])
     )
-    axis_style = {
-        "color": "#334E68",
-        "font-size": "9pt",
-        "font-family": family,
-    }
-    plot.setLabel("bottom", x_label, **axis_style)
-    plot.setLabel("left", y_label, **axis_style)
 
-    tick_font = QFont(cairo_font)
-    tick_font.setPointSize(8)
-    for side in ("bottom", "left"):
-        axis = plot.getAxis(side)
-        if axis is not None:
-            axis.setStyle(tickFont=tick_font)
-            axis.setTextPen(pg.mkPen("#334E68"))
-            label_item = getattr(axis, "label", None)
-            if label_item is not None and hasattr(label_item, "setFont"):
-                label_item.setFont(tick_font)
+    qrels: dict[str, dict[str, int]] = {}
+    if qrels_path.suffix.lower() == ".json":
+        raw_qrels = json.loads(qrels_path.read_text(encoding="utf-8"))
+        if isinstance(raw_qrels, dict):
+            for qid, doc_map in raw_qrels.items():
+                if isinstance(doc_map, dict):
+                    qrels[str(qid)] = {str(d): int(r) for d, r in doc_map.items()}
+                elif isinstance(doc_map, list):
+                    qrels[str(qid)] = {str(d): 1 for d in doc_map}
+        elif isinstance(raw_qrels, list):
+            for row in raw_qrels:
+                qid = str(row["query_id"])
+                did = str(row["doc_id"])
+                rel = int(row.get("relevance", 1))
+                qrels.setdefault(qid, {})[did] = rel
+    else:
+        with qrels_path.open("r", encoding="utf-8-sig", newline="") as handle:
+            reader = csv.DictReader(handle)
+            for row in reader:
+                qid = str(row.get("query_id", "")).strip()
+                did = str(row.get("doc_id", "")).strip()
+                if not qid or not did:
+                    continue
+                rel = int(float(row.get("relevance", 1)))
+                qrels.setdefault(qid, {})[did] = rel
 
-    title_label = getattr(plot.getPlotItem(), "titleLabel", None)
-    if title_label is not None and hasattr(title_label, "item"):
-        title_font = QFont(cairo_font)
-        title_font.setPointSize(10)
-        title_font.setBold(True)
-        title_label.item.setFont(title_font)
+    return queries, qrels
 
 
 class XRayPanel(QWidget):
-    """IR X-Ray Inspector with scoring tables, pyqtgraph charts, and trace playback."""
-
-    trace_step_advanced = Signal(object)   # TraceStep
-    trace_exhausted = Signal()
-    evaluation_completed = Signal(object)  # EvaluationReport
+    """Live IR X-Ray inspector for term weights, Rocchio updates, charts, and traces."""
 
     def __init__(
         self,
-        index: InvertedIndexProtocol | None = None,
-        docs_by_id: Mapping[str, ProcedureDoc] | None = None,
+        index: InvertedIndexProtocol,
+        docs: list[ProcedureDoc] | dict[str, ProcedureDoc] | None = None,
+        taxonomy: dict[str, DocTaxonomyItem] | None = None,
         *,
-        thread_pool: QThreadPool | None = None,
-        play_interval_ms: int = 450,
+        runner: Callable[..., Any] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self.setObjectName("xrayPanel")
-        self.cairo_font: QFont = load_cairo_font(10)
-        self.setFont(self.cairo_font)
+        self.setObjectName("XRayPanel")
 
-        self._index: InvertedIndexProtocol | None = index
-        self._docs_by_id: dict[str, ProcedureDoc] = dict(docs_by_id) if docs_by_id else {}
-        self._thread_pool = thread_pool or QThreadPool.globalInstance()
-        self._active_runnables: set[AsyncTaskRunnable] = set()
-        self._active_tasks = 0
+        self.index = index
+        if isinstance(docs, dict):
+            self.docs_by_id: dict[str, ProcedureDoc] = dict(docs)
+            self.docs: list[ProcedureDoc] = list(docs.values())
+        elif isinstance(docs, list):
+            self.docs = list(docs)
+            self.docs_by_id = {d.doc_id: d for d in self.docs}
+        else:
+            self.docs = []
+            self.docs_by_id = {}
 
-        self._current_result: SearchResult | None = None
-        self._current_report: EvaluationReport | None = None
-        self._current_failures: list[FailureCase] = []
+        self.taxonomy: dict[str, DocTaxonomyItem] = dict(taxonomy or {})
+        self._runner = runner
+        self._lang: str = "ar"
+
+        self._results: list[SearchResult] = []
+        self._active_result: SearchResult | None = None
+        self._active_model: str = "bm25"
+        self._active_query: str = ""
         self._rocchio_delta: dict[str, tuple[float, float]] = {}
+        self.last_report: EvaluationReport | None = None
+        self.last_failures: list[FailureCase] = []
 
         # Trace playback state
         self._trace_iterator: Iterator[TraceStep] | None = None
-        self._trace_history: list[TraceStep] = []
+        self._trace_buffer: list[TraceStep] = []
+        self._trace_cursor: int = 0
         self._trace_exhausted: bool = True
-        self._play_timer = QTimer(self)
-        self._play_timer.setInterval(max(10, int(play_interval_ms)))
-        self._play_timer.timeout.connect(self._on_play_tick)
+        self._trace_label: str = ""
 
+        self.play_timer = QTimer(self)
+        self.play_timer.setObjectName("trace_play_timer")
+        self.play_timer.timeout.connect(self._on_timer_tick)
+
+        pg.setConfigOptions(antialias=True)
         self._build_ui()
-        if self._index is not None:
-            self.plot_top_idf(self._index)
+        self.plot_top_idf()
+        self.retranslate_ui("ar")
 
     # ------------------------------------------------------------------ #
-    # UI Construction                                                    #
+    # UI Construction
     # ------------------------------------------------------------------ #
     def _build_ui(self) -> None:
         root = QVBoxLayout(self)
-        root.setContentsMargins(12, 12, 12, 12)
-        root.setSpacing(8)
+        root.setContentsMargins(6, 6, 6, 6)
+        root.setSpacing(10)
 
-        header = QLabel(
-            "مختبر تحليل الاسترجاع  |  IR X-Ray Inspector & Analytics",
-            self,
-        )
-        header.setObjectName("xrayHeaderLabel")
-        h_font = QFont(self.cairo_font)
-        h_font.setPointSize(12)
-        h_font.setBold(True)
-        header.setFont(h_font)
-        root.addWidget(header)
+        # Compact Top Toolbar Card
+        toolbar = QFrame(self)
+        toolbar.setObjectName("xray_toolbar_card")
+        tb_layout = QHBoxLayout(toolbar)
+        tb_layout.setContentsMargins(14, 10, 14, 10)
+        tb_layout.setSpacing(10)
 
-        self.sub_tabs = QTabWidget(self)
-        self.sub_tabs.setObjectName("xraySubTabs")
-        self.sub_tabs.addTab(self._build_term_inspector_tab(), "تفاصيل الأوزان / Term Math")
-        self.sub_tabs.addTab(self._build_charts_tab(), "الرسوم البيانية / Charts")
-        self.sub_tabs.addTab(self._build_failures_tab(), "تحليل الأخطاء / Failures")
-        self.sub_tabs.addTab(self._build_trace_tab(), "تتبع الخطوات / Trace Player")
-        root.addWidget(self.sub_tabs, 1)
+        self.result_selector_label = QLabel(toolbar)
+        self.result_selector_label.setStyleSheet("font-weight: 700; color: #334155;")
+        tb_layout.addWidget(self.result_selector_label)
 
-    def _build_term_inspector_tab(self) -> QWidget:
-        tab = QWidget(self)
+        self.result_selector = QComboBox(toolbar)
+        self.result_selector.setObjectName("xray_result_combo")
+        self.result_selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.result_selector.setMinimumContentsLength(28)
+        self.result_selector.currentIndexChanged.connect(self._on_result_selected)
+        tb_layout.addWidget(self.result_selector, stretch=1)
+
+        self.run_eval_button = QPushButton(toolbar)
+        self.run_eval_button.setObjectName("primary_btn")
+        self.run_eval_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.run_eval_button.clicked.connect(self.run_evaluation)
+        tb_layout.addWidget(self.run_eval_button)
+
+        root.addWidget(toolbar)
+
+        # Sub-tabs
+        self.subtabs = QTabWidget(self)
+        self.subtabs.setObjectName("xray_subtabs")
+
+        self._build_term_math_tab()
+        self._build_charts_tab()
+        self._build_failures_tab()
+        self._build_trace_tab()
+
+        root.addWidget(self.subtabs, stretch=1)
+
+    def _build_term_math_tab(self) -> None:
+        tab = QWidget(self.subtabs)
         layout = QVBoxLayout(tab)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(8)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
 
-        # Procedure + Model params summary banner
-        banner = QFrame(tab)
-        banner.setObjectName("xrayResultSummaryFrame")
-        banner.setStyleSheet(
-            "QFrame#xrayResultSummaryFrame { background-color: #F1F5F9; "
-            "border: 1px solid #CBD5E1; border-radius: 6px; }"
+        self.active_summary_label = QLabel(tab)
+        self.active_summary_label.setObjectName("xray_active_summary")
+        self.active_summary_label.setWordWrap(True)
+        self.active_summary_label.setStyleSheet(
+            "background-color: #F0FDFA; color: #0B1F3A; border: 1px solid #99F6E4; "
+            "border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 700;"
         )
-        b_layout = QVBoxLayout(banner)
-        b_layout.setContentsMargins(10, 8, 10, 8)
-        b_layout.setSpacing(4)
+        layout.addWidget(self.active_summary_label)
 
-        self.result_title_label = QLabel(
-            "اختر نتيجة بحث لعرض جدول الأوزان  |  Select a search result to inspect term math",
-            banner,
+        self.term_section_label = QLabel(tab)
+        self.term_section_label.setStyleSheet(
+            "font-size: 14px; font-weight: 700; color: #0B1F3A;"
         )
-        self.result_title_label.setObjectName("xrayResultTitleLabel")
-        t_font = QFont(self.cairo_font)
-        t_font.setBold(True)
-        self.result_title_label.setFont(t_font)
-        self.result_title_label.setWordWrap(True)
+        layout.addWidget(self.term_section_label)
 
-        self.model_params_label = QLabel(
-            "النموذج / Model: —  |  Cosine Norms / BM25 Params: —",
-            banner,
-        )
-        self.model_params_label.setObjectName("xrayModelParamsLabel")
-        self.model_params_label.setWordWrap(True)
-
-        b_layout.addWidget(self.result_title_label)
-        b_layout.addWidget(self.model_params_label)
-        layout.addWidget(banner)
-
-        splitter = QSplitter(Qt.Orientation.Vertical, tab)
-
-        # Term Details Table
-        term_box = QWidget(splitter)
-        term_layout = QVBoxLayout(term_box)
-        term_layout.setContentsMargins(0, 0, 0, 0)
-        term_layout.setSpacing(4)
-
-        term_lbl = QLabel("جدول مساهمة الكلمات / Per-Term Score Breakdown", term_box)
-        term_lbl.setFont(t_font)
-        term_layout.addWidget(term_lbl)
-
-        self.term_table = QTableWidget(0, 7, term_box)
-        self.term_table.setObjectName("xrayTermTable")
-        self.term_table.setFont(self.cairo_font)
-        self.term_table.setHorizontalHeaderLabels(
-            [
-                "الكلمة / Term",
-                "النوع والوزن / Type & Weight",
-                "TF",
-                "DF",
-                "IDF",
-                "أوزان الحقول / Field Boosts",
-                "الدرجة / Term Score",
-            ]
-        )
-        self.term_table.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Stretch
-        )
-        self.term_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.term_table = QTableWidget(0, 8, tab)
+        self.term_table.setObjectName("term_table")
         self.term_table.setAlternatingRowColors(True)
-        term_layout.addWidget(self.term_table, 1)
-        splitter.addWidget(term_box)
+        self.term_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        _configure_table_headers(self.term_table, stretch_cols=(0, 6))
+        layout.addWidget(self.term_table, stretch=3)
 
-        # Rocchio Old vs New Weights Table
-        rocchio_box = QWidget(splitter)
-        rocchio_layout = QVBoxLayout(rocchio_box)
-        rocchio_layout.setContentsMargins(0, 4, 0, 0)
-        rocchio_layout.setSpacing(4)
+        self.rocchio_section_label = QLabel(tab)
+        self.rocchio_section_label.setStyleSheet(
+            "font-size: 14px; font-weight: 700; color: #0B1F3A;"
+        )
+        layout.addWidget(self.rocchio_section_label)
 
-        rocchio_lbl = QLabel(
-            "تغييرات أوزان Rocchio (قبل وبعد)  |  Rocchio Query Vector Delta (Old vs. New)",
-            rocchio_box,
-        )
-        rocchio_lbl.setFont(t_font)
-        rocchio_layout.addWidget(rocchio_lbl)
-
-        self.rocchio_table = QTableWidget(0, 4, rocchio_box)
-        self.rocchio_table.setObjectName("xrayRocchioTable")
-        self.rocchio_table.setFont(self.cairo_font)
-        self.rocchio_table.setHorizontalHeaderLabels(
-            [
-                "الكلمة / Term",
-                "الوزن السابق / Old Weight",
-                "الوزن الجديد / New Weight",
-                "التغير / Delta (Δ)",
-            ]
-        )
-        self.rocchio_table.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Stretch
-        )
-        self.rocchio_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.rocchio_table = QTableWidget(0, 4, tab)
+        self.rocchio_table.setObjectName("rocchio_table")
         self.rocchio_table.setAlternatingRowColors(True)
-        rocchio_layout.addWidget(self.rocchio_table, 1)
-        splitter.addWidget(rocchio_box)
+        self.rocchio_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        _configure_table_headers(self.rocchio_table, stretch_cols=(0,))
+        layout.addWidget(self.rocchio_table, stretch=2)
 
-        splitter.setSizes([320, 180])
-        layout.addWidget(splitter, 1)
-        return tab
+        self.subtabs.addTab(tab, "Term Math")
 
-    def _build_charts_tab(self) -> QWidget:
-        tab = QWidget(self)
+    def _build_charts_tab(self) -> None:
+        tab = QWidget(self.subtabs)
         layout = QVBoxLayout(tab)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(8)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
 
-        self.charts_tabs = QTabWidget(tab)
-        self.charts_tabs.setObjectName("xrayChartsSubTabs")
+        cairo_font = load_cairo_font(10)
 
-        # Chart 1: Top-20 IDF Terms
+        # Top chart: Top-20 IDF
         self.idf_plot = pg.PlotWidget(tab)
-        self.idf_plot.setObjectName("xrayTopIdfPlot")
-        _style_plot_with_cairo(
-            self.idf_plot,
-            "أعلى 20 كلمة حسب قيمة IDF  |  Top-20 Discriminative Terms (IDF)",
-            x_label="الكلمات / Terms",
-            y_label="IDF (log10)",
-            cairo_font=self.cairo_font,
-        )
-        self.charts_tabs.addTab(self.idf_plot, "أعلى 20 IDF / Top-20 IDF")
+        self.idf_plot.setObjectName("idf_plot")
+        self.idf_plot.setBackground("#FFFFFF")
+        self.idf_plot.showGrid(x=False, y=True, alpha=0.25)
+        self.idf_plot.getAxis("bottom").setStyle(tickFont=cairo_font)
+        self.idf_plot.getAxis("left").setStyle(tickFont=cairo_font)
+        layout.addWidget(self.idf_plot, stretch=1)
 
-        # Chart 2: Model Comparison (P@K, Recall, F1, MAP, NDCG@K)
-        self.model_comp_plot = pg.PlotWidget(tab)
-        self.model_comp_plot.setObjectName("xrayModelComparisonPlot")
-        _style_plot_with_cairo(
-            self.model_comp_plot,
-            "مقارنة نماذج الاسترجاع  |  Retrieval Model Comparison",
-            x_label="المقياس / Metric",
-            y_label="القيمة / Score (0.0 – 1.0)",
-            cairo_font=self.cairo_font,
-        )
-        self.model_comp_legend = self.model_comp_plot.addLegend()
-        self.charts_tabs.addTab(self.model_comp_plot, "مقارنة النماذج / Models")
+        # Bottom row: Model Comparison + Precision-Recall Curve
+        bottom_row = QHBoxLayout()
+        bottom_row.setSpacing(10)
 
-        # Chart 3: Precision-Recall Curves
+        self.model_comparison_plot = pg.PlotWidget(tab)
+        self.model_comparison_plot.setObjectName("model_comparison_plot")
+        self.model_comparison_plot.setBackground("#FFFFFF")
+        self.model_comparison_plot.showGrid(x=False, y=True, alpha=0.25)
+        self.model_comparison_plot.getAxis("bottom").setStyle(tickFont=cairo_font)
+        self.model_comparison_plot.getAxis("left").setStyle(tickFont=cairo_font)
+        bottom_row.addWidget(self.model_comparison_plot, stretch=1)
+
         self.pr_curve_plot = pg.PlotWidget(tab)
-        self.pr_curve_plot.setObjectName("xrayPrCurvePlot")
-        _style_plot_with_cairo(
-            self.pr_curve_plot,
-            "منحنى الدقة والاستدعاء  |  11-Point Precision-Recall Curves",
-            x_label="الاستدعاء / Recall",
-            y_label="الدقة / Precision",
-            cairo_font=self.cairo_font,
-        )
-        self.pr_curve_legend = self.pr_curve_plot.addLegend()
-        self.charts_tabs.addTab(self.pr_curve_plot, "منحنى P-R / P-R Curve")
+        self.pr_curve_plot.setObjectName("pr_curve_plot")
+        self.pr_curve_plot.setBackground("#FFFFFF")
+        self.pr_curve_plot.showGrid(x=True, y=True, alpha=0.25)
+        self.pr_curve_plot.getAxis("bottom").setStyle(tickFont=cairo_font)
+        self.pr_curve_plot.getAxis("left").setStyle(tickFont=cairo_font)
+        bottom_row.addWidget(self.pr_curve_plot, stretch=1)
 
-        layout.addWidget(self.charts_tabs, 1)
-        return tab
+        layout.addLayout(bottom_row, stretch=1)
+        self.subtabs.addTab(tab, "Charts")
 
-    def _build_failures_tab(self) -> QWidget:
-        tab = QWidget(self)
+    def _build_failures_tab(self) -> None:
+        tab = QWidget(self.subtabs)
         layout = QVBoxLayout(tab)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(8)
-
-        top_row = QHBoxLayout()
-        self.failure_summary_label = QLabel(
-            "حالات الفشل المرصودة: 0  |  Flagged Failure Cases: 0",
-            tab,
-        )
-        self.failure_summary_label.setObjectName("xrayFailureSummaryLabel")
-        bold_font = QFont(self.cairo_font)
-        bold_font.setBold(True)
-        self.failure_summary_label.setFont(bold_font)
-        top_row.addWidget(self.failure_summary_label, 1)
-        layout.addLayout(top_row)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
 
         self.failure_table = QTableWidget(0, 7, tab)
-        self.failure_table.setObjectName("xrayFailureTable")
-        self.failure_table.setFont(self.cairo_font)
-        self.failure_table.setHorizontalHeaderLabels(
-            [
-                "المعرف / Query ID",
-                "النموذج / Model",
-                "نص الاستعلام / Query Text",
-                "P@K",
-                "Recall",
-                "المفقود / Missed Docs",
-                "التشخيص / Reason",
-            ]
-        )
-        self.failure_table.horizontalHeader().setSectionResizeMode(
-            QHeaderView.ResizeMode.Stretch
-        )
-        self.failure_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.failure_table.setObjectName("failure_table")
         self.failure_table.setAlternatingRowColors(True)
-        layout.addWidget(self.failure_table, 1)
-        return tab
+        self.failure_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        _configure_table_headers(self.failure_table, stretch_cols=(2, 6))
+        layout.addWidget(self.failure_table, stretch=1)
 
-    def _build_trace_tab(self) -> QWidget:
-        tab = QWidget(self)
+        self.subtabs.addTab(tab, "Failures")
+
+    def _build_trace_tab(self) -> None:
+        tab = QWidget(self.subtabs)
         layout = QVBoxLayout(tab)
-        layout.setContentsMargins(8, 8, 8, 8)
-        layout.setSpacing(8)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
 
         controls = QHBoxLayout()
         controls.setSpacing(8)
 
-        self.step_button = QPushButton("خطوة / Step", tab)
-        self.step_button.setObjectName("xrayTraceStepButton")
-        self.step_button.setEnabled(False)
-        self.step_button.clicked.connect(self.step_next)
+        self.step_next_button = QPushButton(tab)
+        self.step_next_button.setObjectName("primary_btn")
+        self.step_next_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.step_next_button.clicked.connect(self.step_next)
+        controls.addWidget(self.step_next_button)
 
-        self.next_button = QPushButton("التالي / Next ▶", tab)
-        self.next_button.setObjectName("xrayTraceNextButton")
-        self.next_button.setEnabled(False)
-        self.next_button.clicked.connect(self.step_next)
-
-        self.play_button = QPushButton("تشغيل / Play ⏩", tab)
-        self.play_button.setObjectName("xrayTracePlayButton")
-        self.play_button.setEnabled(False)
-        self.play_button.clicked.connect(self.toggle_play)
-
-        self.reset_trace_button = QPushButton("مسح / Clear", tab)
-        self.reset_trace_button.setObjectName("xrayTraceResetButton")
-        self.reset_trace_button.setEnabled(False)
-        self.reset_trace_button.clicked.connect(self.clear_trace)
-
-        self.trace_status_label = QLabel(
-            "لا يوجد مسار نشط  |  No active trace loaded",
-            tab,
-        )
-        self.trace_status_label.setObjectName("xrayTraceStatusLabel")
-
-        controls.addWidget(self.step_button)
-        controls.addWidget(self.next_button)
+        self.play_button = QPushButton(tab)
+        self.play_button.setObjectName("secondary_btn")
+        self.play_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.play_button.clicked.connect(self.start_play)
         controls.addWidget(self.play_button)
+
+        self.stop_button = QPushButton(tab)
+        self.stop_button.setObjectName("secondary_btn")
+        self.stop_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.stop_button.clicked.connect(self.stop_play)
+        controls.addWidget(self.stop_button)
+
+        self.reset_trace_button = QPushButton(tab)
+        self.reset_trace_button.setObjectName("secondary_btn")
+        self.reset_trace_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.reset_trace_button.clicked.connect(self.reset_trace)
         controls.addWidget(self.reset_trace_button)
-        controls.addWidget(self.trace_status_label, 1)
+
+        self.trace_status_label = QLabel(tab)
+        self.trace_status_label.setStyleSheet(
+            "font-size: 12px; font-weight: 700; color: #475569; padding: 0 8px;"
+        )
+        controls.addWidget(self.trace_status_label, stretch=1)
+
         layout.addLayout(controls)
 
-        splitter = QSplitter(Qt.Orientation.Horizontal, tab)
+        body_row = QHBoxLayout()
+        body_row.setSpacing(10)
 
-        self.trace_list = QListWidget(splitter)
-        self.trace_list.setObjectName("xrayTraceHistoryList")
-        self.trace_list.setFont(self.cairo_font)
-        self.trace_list.setAlternatingRowColors(True)
-        self.trace_list.currentRowChanged.connect(self._on_trace_row_selected)
+        self.trace_table = QTableWidget(0, 3, tab)
+        self.trace_table.setObjectName("trace_table")
+        self.trace_table.setAlternatingRowColors(True)
+        self.trace_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.trace_table.currentCellChanged.connect(self._on_trace_row_changed)
+        _configure_table_headers(self.trace_table, stretch_cols=(2,))
+        body_row.addWidget(self.trace_table, stretch=3)
 
-        self.trace_payload_view = QPlainTextEdit(splitter)
-        self.trace_payload_view.setObjectName("xrayTracePayloadView")
-        self.trace_payload_view.setFont(self.cairo_font)
+        self.trace_payload_view = QPlainTextEdit(tab)
+        self.trace_payload_view.setObjectName("trace_payload_view")
         self.trace_payload_view.setReadOnly(True)
-        self.trace_payload_view.setPlaceholderText(
-            "ستظهر تفاصيل كل خطوة (TraceStep payload) هنا..."
+        self.trace_payload_view.setStyleSheet(
+            "background-color: #0F172A; color: #E2E8F0; border-radius: 8px; "
+            "padding: 10px; font-family: Consolas, 'Cairo', monospace; font-size: 12px;"
+        )
+        body_row.addWidget(self.trace_payload_view, stretch=2)
+
+        layout.addLayout(body_row, stretch=1)
+        self.subtabs.addTab(tab, "Trace Player")
+
+    # ------------------------------------------------------------------ #
+    # Bilingual Retranslation
+    # ------------------------------------------------------------------ #
+    def retranslate_ui(self, lang: str) -> None:
+        """Update all headers, sub-tabs, chart titles, and buttons cleanly in ``lang``."""
+        self._lang = "en" if str(lang).lower().startswith("en") else "ar"
+        strings = _XRAY_STRINGS[self._lang]
+
+        self.result_selector_label.setText(strings["result_label"])
+        self.run_eval_button.setText(strings["run_eval_btn"])
+
+        self.subtabs.setTabText(0, strings["tab_term_math"])
+        self.subtabs.setTabText(1, strings["tab_charts"])
+        self.subtabs.setTabText(2, strings["tab_failures"])
+        self.subtabs.setTabText(3, strings["tab_trace"])
+
+        self.term_section_label.setText(strings["term_section"])
+        self.rocchio_section_label.setText(strings["rocchio_section"])
+
+        self.term_table.setHorizontalHeaderLabels(
+            [
+                strings["col_term"],
+                strings["col_type"],
+                strings["col_weight"],
+                strings["col_tf"],
+                strings["col_df"],
+                strings["col_idf"],
+                strings["col_fields"],
+                strings["col_score"],
+            ]
+        )
+        self.rocchio_table.setHorizontalHeaderLabels(
+            [
+                strings["col_term"],
+                strings["col_old_w"],
+                strings["col_new_w"],
+                strings["col_delta"],
+            ]
+        )
+        self.failure_table.setHorizontalHeaderLabels(
+            [
+                strings["fail_qid"],
+                strings["fail_model"],
+                strings["fail_query"],
+                strings["fail_pk"],
+                strings["fail_recall"],
+                strings["fail_missed"],
+                strings["fail_reason"],
+            ]
+        )
+        self.trace_table.setHorizontalHeaderLabels(
+            [
+                strings["col_step_idx"],
+                strings["col_stage"],
+                strings["col_desc"],
+            ]
         )
 
-        splitter.addWidget(self.trace_list)
-        splitter.addWidget(self.trace_payload_view)
-        splitter.setSizes([340, 520])
-        layout.addWidget(splitter, 1)
-        return tab
+        self.step_next_button.setText(strings["trace_step_btn"])
+        self.play_button.setText(strings["trace_play_btn"])
+        self.stop_button.setText(strings["trace_stop_btn"])
+        self.reset_trace_button.setText(strings["trace_reset_btn"])
+
+        self.idf_plot.setTitle(strings["idf_chart_title"], color="#0B1F3A", size="12pt")
+        self.model_comparison_plot.setTitle(
+            strings["model_chart_title"], color="#0B1F3A", size="11pt"
+        )
+        self.pr_curve_plot.setTitle(strings["pr_chart_title"], color="#0B1F3A", size="11pt")
+
+        self._refresh_result_selector()
+        self._render_active_result()
+        self._render_rocchio_table()
+        if self.last_failures:
+            self._render_failures(self.last_failures)
+        self._update_trace_status()
 
     # ------------------------------------------------------------------ #
-    # Context & Term / Rocchio Inspection                                #
+    # Search Result & Rocchio Synchronization
     # ------------------------------------------------------------------ #
-    def set_context(
-        self,
-        index: InvertedIndexProtocol,
-        docs_by_id: Mapping[str, ProcedureDoc],
-    ) -> None:
-        """Bind index and corpus, rendering the Top-20 IDF chart immediately."""
-        self._index = index
-        self._docs_by_id = dict(docs_by_id)
-        self.plot_top_idf(index)
-
     def set_search_result(
         self,
-        result: SearchResult,
+        result: SearchResult | None,
         *,
         model: str = "bm25",
-        query_norm: float | None = None,
-        doc_norm: float | None = None,
-        bm25_k1: float = 1.2,
-        bm25_b: float = 0.75,
+        query: str = "",
     ) -> None:
-        """Populate the term breakdown table and model parameter header from ``result``."""
-        self._current_result = result
-        doc = result.doc
-        self.result_title_label.setText(
-            f"{doc.title_ar}  —  {doc.title_en}  [{doc.doc_id}]"
+        """Inspect a single ``SearchResult`` in Term Math."""
+        self.set_search_results([result] if result is not None else [], model=model, query=query)
+
+    def set_search_results(
+        self,
+        results: list[SearchResult],
+        *,
+        model: str = "bm25",
+        query: str = "",
+    ) -> None:
+        """Populate the result selector combo and inspect the top ``SearchResult``."""
+        self._results = list(results)
+        self._active_model = model or "bm25"
+        self._active_query = query
+        self._active_result = self._results[0] if self._results else None
+        self._refresh_result_selector()
+        self._render_active_result()
+
+    def _refresh_result_selector(self) -> None:
+        self.result_selector.blockSignals(True)
+        self.result_selector.clear()
+        if not self._results:
+            self.result_selector.addItem(_XRAY_STRINGS[self._lang]["no_results_item"])
+        else:
+            for rank, res in enumerate(self._results, start=1):
+                title = (
+                    res.doc.title_ar
+                    if self._lang == "ar"
+                    else res.doc.title_en
+                )
+                score = res.final_score if res.final_score > 0 else res.ir_score
+                self.result_selector.addItem(
+                    f"#{rank} — {title} ({score:.3f})", userData=rank - 1
+                )
+        self.result_selector.blockSignals(False)
+
+    def _on_result_selected(self, idx: int) -> None:
+        if 0 <= idx < len(self._results):
+            self._active_result = self._results[idx]
+            self._render_active_result()
+
+    def _render_active_result(self) -> None:
+        strings = _XRAY_STRINGS[self._lang]
+        res = self._active_result
+        self.term_table.setRowCount(0)
+
+        if res is None:
+            self.active_summary_label.setText(strings["active_summary_empty"])
+            return
+
+        self.active_summary_label.setText(
+            strings["active_summary_fmt"].format(
+                model=self._active_model.upper(),
+                query=self._active_query or "—",
+                ir=res.ir_score,
+                ready=res.readiness_score,
+                final=res.final_score,
+            )
         )
 
-        # Read precomputed doc_norm / doc_length from index if available (no IR math here)
-        resolved_dnorm = doc_norm
-        resolved_dl = None
-        resolved_avgdl = None
-        if self._index is not None:
-            if resolved_dnorm is None:
-                resolved_dnorm = self._index.doc_norm(doc.doc_id)
-            resolved_dl = self._index.doc_length(doc.doc_id)
-            resolved_avgdl = self._index.stats.avg_doc_length
-
-        norm_parts: list[str] = [
-            f"النموذج / Model: {model.upper()}",
-            f"IR: {result.ir_score:.6f}",
-            f"Readiness: {result.readiness_score:.2f}",
-            f"Final: {result.final_score:.6f}",
-        ]
-        if model.lower() == "tfidf":
-            if query_norm is not None:
-                norm_parts.append(f"||q||: {query_norm:.6f}")
-            if resolved_dnorm is not None:
-                norm_parts.append(f"||d||: {resolved_dnorm:.6f}")
-        elif model.lower() == "bm25":
-            norm_parts.append(f"k1={bm25_k1}, b={bm25_b}")
-            if resolved_dl is not None and resolved_avgdl is not None:
-                norm_parts.append(f"dl_w={resolved_dl:.2f}, avgdl_w={resolved_avgdl:.2f}")
-        self.model_params_label.setText("  |  ".join(norm_parts))
-
-        details = list(result.term_details)
-        self.term_table.setRowCount(len(details))
-        for row_idx, detail in enumerate(details):
-            kind_label = (
-                f"مرادف / Synonym ({detail.expansion_weight:.2f})"
+        self.term_table.setRowCount(len(res.term_details))
+        for row_idx, detail in enumerate(res.term_details):
+            origin = (
+                strings["type_synonym"]
                 if detail.is_synonym
-                else f"أصلي / Original ({detail.expansion_weight:.2f})"
+                else strings["type_original"]
             )
-            field_str = ", ".join(
+            fields_str = ", ".join(
                 f"{fname}: {val:.2f}"
                 for fname, val in sorted(detail.field_contributions.items())
             ) or "—"
 
-            values = [
+            cells = [
                 detail.term,
-                kind_label,
+                origin,
+                f"{detail.expansion_weight:.2f}",
                 str(detail.tf),
                 str(detail.df),
-                f"{detail.idf:.6f}",
-                field_str,
-                f"{detail.term_score:.6f}",
+                f"{detail.idf:.4f}",
+                fields_str,
+                f"{detail.term_score:.4f}",
             ]
-            for col_idx, val in enumerate(values):
-                self.term_table.setItem(row_idx, col_idx, QTableWidgetItem(val))
+            for col_idx, text in enumerate(cells):
+                item = QTableWidgetItem(text)
+                if col_idx not in (0, 6):
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.term_table.setItem(row_idx, col_idx, item)
 
-    def set_rocchio_delta(self, delta: Mapping[str, tuple[float, float]]) -> None:
-        """Render Rocchio old-vs-new query vector weights in the delta table."""
-        self._rocchio_delta = {
-            str(term): (float(pair[0]), float(pair[1]))
-            for term, pair in delta.items()
-        }
+    def set_rocchio_delta(self, delta_map: dict[str, tuple[float, float]]) -> None:
+        """Display Rocchio before-vs-after query weights ``{term: (old, new)}``."""
+        self._rocchio_delta = dict(delta_map)
+        self._render_rocchio_table()
+
+    def _render_rocchio_table(self) -> None:
+        self.rocchio_table.setRowCount(0)
+        if not self._rocchio_delta:
+            return
         ordered = sorted(
             self._rocchio_delta.items(),
-            key=lambda kv: (-kv[1][1], kv[0]),
+            key=lambda kv: (-abs(kv[1][1] - kv[1][0]), kv[0]),
         )
         self.rocchio_table.setRowCount(len(ordered))
         for row_idx, (term, (old_w, new_w)) in enumerate(ordered):
-            diff = new_w - old_w
-            sign = "+" if diff >= 0 else ""
-            row_vals = [
-                term,
-                f"{old_w:.6f}",
-                f"{new_w:.6f}",
-                f"{sign}{diff:.6f}",
-            ]
-            for col_idx, val in enumerate(row_vals):
-                self.rocchio_table.setItem(row_idx, col_idx, QTableWidgetItem(val))
+            delta = new_w - old_w
+            values = [term, f"{old_w:.4f}", f"{new_w:.4f}", f"{delta:+.4f}"]
+            for col_idx, text in enumerate(values):
+                item = QTableWidgetItem(text)
+                if col_idx > 0:
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.rocchio_table.setItem(row_idx, col_idx, item)
 
     # ------------------------------------------------------------------ #
-    # pyqtgraph Charts & Evaluation / Failure Analysis                   #
+    # pyqtgraph Visualizations (Top-20 Non-Numeric IDF, Model Bars, P-R)
     # ------------------------------------------------------------------ #
-    def plot_top_idf(
-        self,
-        index: InvertedIndexProtocol | None = None,
-        *,
-        top_n: int = 20,
-    ) -> list[tuple[str, float]]:
-        """Plot the top-N terms by precomputed IDF from ``index.stats.idf_table``."""
-        target_index = index or self._index
+    def plot_top_idf(self, top_n: int = 20) -> list[tuple[str, float]]:
+        """Plot top ``top_n`` non-numeric domain terms by IDF."""
         self.idf_plot.clear()
-        if target_index is None or not target_index.stats.idf_table:
-            return []
+        idf_table = getattr(self.index.stats, "idf_table", {}) or {}
+        if not idf_table:
+            idf_table = {
+                term: self.index.idf(term) for term in self.index.vocabulary()
+            }
 
-        top_items = sorted(
-            target_index.stats.idf_table.items(),
-            key=lambda kv: (-kv[1], kv[0]),
-        )[: max(1, int(top_n))]
+        filtered = [
+            (term, float(val))
+            for term, val in idf_table.items()
+            if term and not term.isdigit()
+        ]
+        filtered.sort(key=lambda kv: (-kv[1], kv[0]))
+        top_items = filtered[:top_n]
 
         if not top_items:
             return []
 
-        x_vals = list(range(len(top_items)))
-        heights = [float(val) for _term, val in top_items]
-        labels = [term for term, _val in top_items]
+        xs = list(range(len(top_items)))
+        ys = [val for _, val in top_items]
+        ticks = [[(i, term) for i, (term, _) in enumerate(top_items)]]
 
-        bars = pg.BarGraphItem(
-            x=x_vals,
-            height=heights,
-            width=0.65,
-            brush=pg.mkBrush("#0D9488"),
-            pen=pg.mkPen("#0F766E"),
+        bar_item = pg.BarGraphItem(
+            x=xs,
+            height=ys,
+            width=0.62,
+            brush=pg.mkBrush("#0F766E"),
+            pen=pg.mkPen("#0B1F3A", width=1),
         )
-        self.idf_plot.addItem(bars)
-
+        self.idf_plot.addItem(bar_item)
         bottom_axis = self.idf_plot.getAxis("bottom")
-        if bottom_axis is not None:
-            bottom_axis.setTicks([list(zip(x_vals, labels))])
-
+        bottom_axis.setTicks(ticks)
+        self.idf_plot.setTitle(
+            _XRAY_STRINGS[self._lang]["idf_chart_title"], color="#0B1F3A", size="12pt"
+        )
         return top_items
 
-    def set_evaluation_report(
-        self,
-        report: EvaluationReport,
-        *,
-        failures: list[FailureCase] | None = None,
-    ) -> None:
-        """Render model comparison bars, P-R curves, and FailureCase diagnostics."""
-        self._current_report = report
-        self._plot_model_comparison(report)
-        self._plot_pr_curves(report)
-        resolved_failures = (
-            list(failures) if failures is not None else analyze_failures(report)
-        )
-        self.set_failure_cases(resolved_failures)
-
-    def _plot_model_comparison(self, report: EvaluationReport) -> None:
-        self.model_comp_plot.clear()
-        if self.model_comp_legend is not None:
-            self.model_comp_legend.clear()
-
-        models = [m for m in ("boolean", "tfidf", "bm25") if m in report.summary]
-        for extra in sorted(report.summary.keys()):
-            if extra not in models:
-                models.append(extra)
-
-        if not models:
+    def plot_model_comparison(self, report: EvaluationReport) -> None:
+        """Render grouped bar chart comparing retrieval models across metrics."""
+        self.model_comparison_plot.clear()
+        if not report.summary:
             return
 
-        num_models = len(models)
-        bar_width = 0.72 / max(1, num_models)
+        metrics = ["P@K", "Recall", "F1", "MAP", "NDCG@K"]
+        models = list(report.summary.keys())
+        palette = {
+            "boolean": "#64748B",
+            "tfidf": "#0B1F3A",
+            "bm25": "#0D9488",
+        }
+        num_models = max(1, len(models))
+        bar_width = 0.72 / num_models
 
         for m_idx, model in enumerate(models):
-            offset = (m_idx - (num_models - 1) / 2.0) * bar_width
-            x_positions = [i + offset for i in range(len(_SUMMARY_METRICS))]
-            metrics_map = report.summary.get(model, {})
-            heights = [float(metrics_map.get(metric, 0.0)) for metric in _SUMMARY_METRICS]
-
-            color = _MODEL_COLORS.get(model, "#475569")
-            bar_item = pg.BarGraphItem(
-                x=x_positions,
-                height=heights,
+            m_scores = report.summary.get(model, {})
+            xs = [
+                i - 0.36 + bar_width * (m_idx + 0.5)
+                for i in range(len(metrics))
+            ]
+            ys = [float(m_scores.get(metric, 0.0)) for metric in metrics]
+            color = palette.get(model.lower(), "#0F766E")
+            bars = pg.BarGraphItem(
+                x=xs,
+                height=ys,
                 width=bar_width * 0.9,
                 brush=pg.mkBrush(color),
-                pen=pg.mkPen(color),
-                name=_MODEL_LABELS.get(model, model),
+                name=model.upper(),
             )
-            self.model_comp_plot.addItem(bar_item)
+            self.model_comparison_plot.addItem(bars)
 
-        bottom_axis = self.model_comp_plot.getAxis("bottom")
-        if bottom_axis is not None:
-            bottom_axis.setTicks([list(enumerate(_SUMMARY_METRICS))])
-        self.model_comp_plot.setYRange(0.0, 1.05)
+        ticks = [[(i, m) for i, m in enumerate(metrics)]]
+        self.model_comparison_plot.getAxis("bottom").setTicks(ticks)
+        self.model_comparison_plot.setYRange(0.0, 1.05)
 
-    def _plot_pr_curves(self, report: EvaluationReport) -> None:
+    def plot_pr_curve(self, report: EvaluationReport) -> None:
+        """Render Precision-Recall curves for all evaluated models."""
         self.pr_curve_plot.clear()
-        if self.pr_curve_legend is not None:
-            self.pr_curve_legend.clear()
+        if not report.pr_curves:
+            return
 
-        for model in sorted(report.pr_curves.keys()):
-            points = report.pr_curves.get(model, [])
+        self.pr_curve_plot.addLegend(offset=(10, 10))
+        colors = {
+            "boolean": "#64748B",
+            "tfidf": "#0B1F3A",
+            "bm25": "#0D9488",
+        }
+        for model, points in report.pr_curves.items():
             if not points:
                 continue
-            xs = [float(r) for r, _p in points]
-            ys = [float(p) for _r, p in points]
-            color = _MODEL_COLORS.get(model, "#475569")
+            xs = [float(pt[0]) for pt in points]
+            ys = [float(pt[1]) for pt in points]
+            pen = pg.mkPen(color=colors.get(model.lower(), "#0F766E"), width=2.5)
             self.pr_curve_plot.plot(
                 xs,
                 ys,
-                pen=pg.mkPen(color=color, width=2.5),
+                pen=pen,
                 symbol="o",
                 symbolSize=6,
-                symbolBrush=pg.mkBrush(color),
-                name=_MODEL_LABELS.get(model, model),
+                name=model.upper(),
             )
-
         self.pr_curve_plot.setXRange(0.0, 1.02)
         self.pr_curve_plot.setYRange(0.0, 1.05)
 
-    def set_failure_cases(self, failures: Iterable[FailureCase]) -> None:
-        """Populate the Failure Analysis table from ``FailureCase`` objects."""
-        self._current_failures = list(failures)
-        count = len(self._current_failures)
-        self.failure_summary_label.setText(
-            f"حالات الفشل المرصودة: {count}  |  Flagged Failure Cases: {count}"
-        )
+    # ------------------------------------------------------------------ #
+    # Benchmark Evaluation & Failure Analysis
+    # ------------------------------------------------------------------ #
+    def set_evaluation_report(
+        self,
+        report: EvaluationReport,
+        failures: list[FailureCase] | None = None,
+    ) -> None:
+        """Populate benchmark charts and failure analysis table from ``report``."""
+        self.last_report = report
+        self.plot_model_comparison(report)
+        self.plot_pr_curve(report)
+        if failures is None:
+            failures = self._compute_failures(report)
+        self.last_failures = list(failures)
+        self._render_failures(self.last_failures)
 
-        self.failure_table.setRowCount(count)
-        for row_idx, fc in enumerate(self._current_failures):
-            missed_str = ", ".join(fc.missed_doc_ids) if fc.missed_doc_ids else "—"
+    def _compute_failures(self, report: EvaluationReport) -> list[FailureCase]:
+        sig = inspect.signature(analyze_failures)
+        kwargs: dict[str, Any] = {}
+        for pname in sig.parameters:
+            if pname == "report":
+                kwargs[pname] = report
+            elif pname == "index":
+                kwargs[pname] = self.index
+            elif pname == "docs_by_id":
+                kwargs[pname] = self.docs_by_id
+        return list(analyze_failures(**kwargs))
+
+    def _render_failures(self, failures: list[FailureCase]) -> None:
+        self.failure_table.setRowCount(len(failures))
+        for row_idx, fc in enumerate(failures):
+            missed = ", ".join(fc.missed_doc_ids) if fc.missed_doc_ids else "—"
             vals = [
                 fc.query_id,
-                fc.model,
+                fc.model.upper(),
                 fc.query_text,
                 f"{fc.precision_at_k:.3f}",
                 f"{fc.recall:.3f}",
-                missed_str,
+                missed,
                 fc.reason,
             ]
-            for col_idx, val in enumerate(vals):
-                self.failure_table.setItem(row_idx, col_idx, QTableWidgetItem(val))
+            for col_idx, text in enumerate(vals):
+                item = QTableWidgetItem(text)
+                if col_idx in (0, 1, 3, 4):
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.failure_table.setItem(row_idx, col_idx, item)
 
-    def run_evaluation_async(
-        self,
-        queries_path: Path,
-        qrels_path: Path,
-        *,
-        k: int = 5,
-    ) -> AsyncTaskRunnable | None:
-        """Run ``evaluate_models`` on ``QThreadPool`` and update charts + failures."""
-        if self._index is None:
+    def run_evaluation(self) -> EvaluationReport | None:
+        """Execute benchmark evaluation using bundled queries & qrels via ``get_resource_path``."""
+        queries_path, qrels_path = _resolve_eval_files()
+        if queries_path is None or qrels_path is None:
             return None
-        index_ref = self._index
-        docs_ref = self._docs_by_id
 
-        def _worker() -> EvaluationReport:
-            return evaluate_models(
-                Path(queries_path),
-                Path(qrels_path),
-                index_ref,
-                docs_ref,
-                k=k,
-            )
+        queries, qrels = _load_eval_dataset(queries_path, qrels_path)
+        if not queries or not qrels:
+            return None
 
-        runnable = AsyncTaskRunnable(_worker)
-        self._active_runnables.add(runnable)
-        self._active_tasks += 1
-        runnable.signals.result.connect(self._on_evaluation_result)
-        runnable.signals.finished.connect(lambda r=runnable: self._on_eval_finished(r))
-        self._thread_pool.start(runnable)
-        return runnable
+        def _work() -> tuple[EvaluationReport, list[FailureCase]]:
+            sig = inspect.signature(evaluate_models)
+            kwargs: dict[str, Any] = {}
+            for pname in sig.parameters:
+                if pname == "queries":
+                    kwargs[pname] = queries
+                elif pname == "qrels":
+                    kwargs[pname] = qrels
+                elif pname == "index":
+                    kwargs[pname] = self.index
+                elif pname == "docs_by_id":
+                    kwargs[pname] = self.docs_by_id
+                elif pname == "k":
+                    kwargs[pname] = 5
+            report = evaluate_models(**kwargs)
+            failures = self._compute_failures(report)
+            return report, failures
 
-    def _on_evaluation_result(self, report: EvaluationReport) -> None:
-        self.set_evaluation_report(report)
-        self.evaluation_completed.emit(report)
+        def _done(payload: tuple[EvaluationReport, list[FailureCase]]) -> None:
+            report, failures = payload
+            self.set_evaluation_report(report, failures)
+            self.subtabs.setCurrentIndex(1)
 
-    def _on_eval_finished(self, runnable: AsyncTaskRunnable) -> None:
-        self._active_runnables.discard(runnable)
-        self._active_tasks = max(0, self._active_tasks - 1)
+        if callable(self._runner):
+            self._runner(_work, on_result=_done)
+            return None
 
-    def wait_for_tasks(self, timeout_ms: int = 5000) -> bool:
-        """Wait for any background evaluation task and flush Qt events."""
-        deadline = time.monotonic() + (timeout_ms / 1000.0)
-        app = QApplication.instance()
-        while time.monotonic() < deadline:
-            self._thread_pool.waitForDone(30)
-            if isinstance(app, QApplication):
-                app.processEvents()
-            if self._active_tasks == 0:
-                return True
-        if isinstance(app, QApplication):
-            app.processEvents()
-        return self._active_tasks == 0
+        report, failures = _work()
+        _done((report, failures))
+        return report
 
     # ------------------------------------------------------------------ #
-    # Trace Playback Engine (Step / Next / Play / Stop on exhaustion)    #
+    # Trace Step-by-Step Playback
     # ------------------------------------------------------------------ #
-    @property
-    def trace_history(self) -> list[TraceStep]:
-        """Return all ``TraceStep`` items consumed so far."""
-        return list(self._trace_history)
-
-    @property
-    def is_trace_exhausted(self) -> bool:
-        return self._trace_exhausted
-
-    @property
-    def is_playing(self) -> bool:
-        return self._play_timer.isActive()
-
-    def load_trace(self, trace_iterable: Iterable[TraceStep]) -> None:
-        """Load any ``trace_*`` generator/iterable for step-by-step playback."""
+    def load_trace(
+        self,
+        trace_iter: Iterable[TraceStep],
+        *,
+        label: str = "",
+    ) -> None:
+        """Attach a ``trace_*`` generator/iterable and show its initial step."""
         self.stop_play()
-        self._trace_iterator = iter(trace_iterable)
-        self._trace_history.clear()
+        self._trace_iterator = iter(trace_iter)
+        self._trace_buffer = []
+        self._trace_cursor = 0
         self._trace_exhausted = False
-
-        self.trace_list.clear()
+        self._trace_label = label or "Pipeline Trace"
+        self.trace_table.setRowCount(0)
         self.trace_payload_view.clear()
-        self.step_button.setEnabled(True)
-        self.next_button.setEnabled(True)
-        self.play_button.setEnabled(True)
-        self.reset_trace_button.setEnabled(True)
-        self.play_button.setText("تشغيل / Play ⏩")
-        self.trace_status_label.setText(
-            "جاهز للتشغيل — اضغط خطوة أو تشغيل  |  Trace ready — click Step or Play"
-        )
+        self.step_next()
 
-    @Slot()
     def step_next(self) -> TraceStep | None:
-        """Advance the loaded ``trace_*`` generator by one step; stops cleanly at exhaustion."""
+        """Advance one ``TraceStep`` forward; stops cleanly at generator exhaustion."""
+        if self._trace_cursor < len(self._trace_buffer):
+            step = self._trace_buffer[self._trace_cursor]
+            self._trace_cursor += 1
+            self._append_trace_row(step)
+            self._update_trace_status()
+            return step
+
         if self._trace_iterator is None or self._trace_exhausted:
-            self._mark_trace_exhausted()
+            self._trace_exhausted = True
+            self.stop_play()
+            self._update_trace_status()
             return None
 
         try:
             step = next(self._trace_iterator)
         except StopIteration:
-            self._mark_trace_exhausted()
+            self._trace_exhausted = True
+            self.stop_play()
+            self._update_trace_status()
             return None
 
-        self._trace_history.append(step)
-        item = QListWidgetItem(f"#{step.step_index} [{step.stage}] — {step.description}")
-        self.trace_list.addItem(item)
-        self.trace_list.setCurrentRow(len(self._trace_history) - 1)
-        self._render_trace_step_payload(step)
-
-        self.trace_status_label.setText(
-            f"الخطوة #{step.step_index}: {step.stage}  |  Steps consumed: {len(self._trace_history)}"
-        )
-        self.trace_step_advanced.emit(step)
+        self._trace_buffer.append(step)
+        self._trace_cursor = len(self._trace_buffer)
+        self._append_trace_row(step)
+        self._update_trace_status()
         return step
 
-    @Slot()
-    def start_play(self) -> None:
-        """Start automatic stepping via ``QTimer`` until trace exhaustion."""
-        if self._trace_iterator is None or self._trace_exhausted:
+    def start_play(self, interval_ms: int = 600) -> None:
+        """Start automatic step-by-step timer playback."""
+        if self._trace_exhausted and self._trace_cursor >= len(self._trace_buffer):
             return
-        if not self._play_timer.isActive():
-            self._play_timer.start()
-            self.play_button.setText("إيقاف مؤقت / Pause ⏸")
+        self.play_timer.start(max(50, int(interval_ms)))
+        self._update_trace_status()
 
-    @Slot()
     def stop_play(self) -> None:
-        """Pause automatic playback cleanly."""
-        if self._play_timer.isActive():
-            self._play_timer.stop()
-        self.play_button.setText("تشغيل / Play ⏩")
+        """Pause automatic timer playback."""
+        if self.play_timer.isActive():
+            self.play_timer.stop()
+        self._update_trace_status()
 
-    @Slot()
-    def toggle_play(self) -> None:
-        if self._play_timer.isActive():
-            self.stop_play()
-        else:
-            self.start_play()
-
-    @Slot()
-    def clear_trace(self) -> None:
+    def reset_trace(self) -> None:
+        """Rewind already-captured trace steps back to step 0."""
         self.stop_play()
-        self._trace_iterator = None
-        self._trace_history.clear()
-        self._trace_exhausted = True
-        self.trace_list.clear()
+        self._trace_cursor = 0
+        self.trace_table.setRowCount(0)
         self.trace_payload_view.clear()
-        self.step_button.setEnabled(False)
-        self.next_button.setEnabled(False)
-        self.play_button.setEnabled(False)
-        self.reset_trace_button.setEnabled(False)
-        self.trace_status_label.setText("لا يوجد مسار نشط  |  No active trace loaded")
+        if self._trace_buffer:
+            self.step_next()
+        else:
+            self._update_trace_status()
 
-    def _on_play_tick(self) -> None:
+    def _on_timer_tick(self) -> None:
         step = self.step_next()
         if step is None:
             self.stop_play()
 
-    def _mark_trace_exhausted(self) -> None:
-        already_done = self._trace_exhausted
-        self._trace_exhausted = True
-        self.stop_play()
-        self.step_button.setEnabled(False)
-        self.next_button.setEnabled(False)
-        self.play_button.setEnabled(False)
+    def _append_trace_row(self, step: TraceStep) -> None:
+        row_idx = self.trace_table.rowCount()
+        self.trace_table.insertRow(row_idx)
+        idx_item = QTableWidgetItem(str(step.step_index))
+        idx_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.trace_table.setItem(row_idx, 0, idx_item)
+        self.trace_table.setItem(row_idx, 1, QTableWidgetItem(step.stage))
+        self.trace_table.setItem(row_idx, 2, QTableWidgetItem(step.description))
+        self.trace_table.selectRow(row_idx)
+        self._show_step_payload(step)
+
+    def _on_trace_row_changed(
+        self,
+        current_row: int,
+        _current_col: int,
+        _prev_row: int,
+        _prev_col: int,
+    ) -> None:
+        if 0 <= current_row < len(self._trace_buffer):
+            self._show_step_payload(self._trace_buffer[current_row])
+
+    def _show_step_payload(self, step: TraceStep) -> None:
+        formatted = json.dumps(step.payload, ensure_ascii=False, indent=2, default=str)
+        self.trace_payload_view.setPlainText(formatted)
+
+    def _update_trace_status(self) -> None:
+        strings = _XRAY_STRINGS[self._lang]
+        if not self._trace_label and not self._trace_buffer:
+            self.trace_status_label.setText(strings["trace_status_empty"])
+            return
+        if self.play_timer.isActive():
+            state = strings["trace_running"]
+        elif self._trace_exhausted and self._trace_cursor >= len(self._trace_buffer):
+            state = strings["trace_done"]
+        else:
+            state = strings["trace_ready"]
+
         self.trace_status_label.setText(
-            f"اكتمل التشغيل ({len(self._trace_history)} خطوة)  |  "
-            f"Trace completed ({len(self._trace_history)} steps)"
+            strings["trace_status_fmt"].format(
+                label=self._trace_label,
+                shown=self._trace_cursor,
+                state=state,
+            )
         )
-        if not already_done:
-            self.trace_exhausted.emit()
-
-    def _on_trace_row_selected(self, row: int) -> None:
-        if 0 <= row < len(self._trace_history):
-            self._render_trace_step_payload(self._trace_history[row])
-
-    def _render_trace_step_payload(self, step: TraceStep) -> None:
-        formatted = json.dumps(step.payload, indent=2, ensure_ascii=False)
-        self.trace_payload_view.setPlainText(
-            f"Step #{step.step_index} — Stage: {step.stage}\n"
-            f"Description: {step.description}\n\n"
-            f"{formatted}"
-        )
-
-    def closeEvent(self, event: QCloseEvent) -> None:
-        self.stop_play()
-        self._thread_pool.waitForDone(3000)
-        super().closeEvent(event)

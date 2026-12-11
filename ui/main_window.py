@@ -1,25 +1,18 @@
-"""PySide6 MainWindow shell for MaslahaFinder (Issue #13).
+"""Main application window, global Nile Navy & Emerald Teal theme, and async runner.
 
-Provides:
-* Bundled ``Cairo-Regular.ttf`` registration via :func:`core.paths.get_resource_path`.
-* Dynamic Arabic (RTL) / English (LTR) layout direction switching with zero clipping.
-* Reusable ``QThreadPool`` / ``QRunnable`` asynchronous task runner wired to a
-  footer ``QProgressBar`` and thread-safe completion signals.
-* Clean public tab-mounting slots and ``wallet_changed`` / ``procedure_selected``
-  signals so Issues #14, #15, #16, #17, and #19 wire in without modifying this shell.
-* Permanent D15 bilingual informational disclaimer in the window footer.
-
-Layer boundary: UI presentation & threading only — zero IR math or scoring logic.
+Strictly UI-only: contains zero Information Retrieval math, tokenization, or
+scoring logic. All domain operations are delegated via injected views/workers.
 """
 
 from __future__ import annotations
 
 import inspect
-from collections.abc import Callable, Iterable
+import traceback
+from collections.abc import Callable
 from typing import Any
 
-from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, Slot
-from PySide6.QtGui import QCloseEvent, QFont, QFontDatabase
+from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
+from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -28,682 +21,879 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QProgressBar,
     QPushButton,
-    QSizePolicy,
+    QStatusBar,
     QTabWidget,
     QVBoxLayout,
     QWidget,
 )
 
+from core.models import ProcedureDoc
 from core.paths import get_resource_path
 
 __all__ = [
-    "CAIRO_FONT_REL_PATH",
-    "D15_DISCLAIMER_TEXT",
-    "TAB_SPECS",
-    "WorkerSignals",
-    "AsyncTaskRunnable",
     "MainWindow",
     "load_cairo_font",
+    "build_global_stylesheet",
 ]
 
-CAIRO_FONT_REL_PATH = "data/dictionaries/fonts/Cairo-Regular.ttf"
-D15_DISCLAIMER_TEXT = (
-    "معلومات إرشادية — تحقق من الجهة الرسمية قبل التقديم / "
+_FONT_LOADED: bool = False
+
+DISCLAIMER_TEXT = (
+    "معلومات إرشادية — تحقق من الجهة الرسمية قبل التقديم"
+    "  |  "
     "Informational only — verify with the issuing authority."
 )
 
-# Canonical tab keys & bilingual titles for #14 (search), #15 (wallet),
-# #16 (prerequisites), and #17 (xray).
-TAB_SPECS: tuple[tuple[str, str, str, str], ...] = (
-    (
-        "search",
-        "البحث الذكي",
-        "Search",
-        "ابحث عن الإجراءات الحكومية والجامعية بالعربية أو الإنجليزية أو الفرانكو.\n"
-        "Search Egyptian government and university procedures in Arabic, English, or Franco-Arabic.",
-    ),
-    (
-        "wallet",
-        "محفظة المستندات",
-        "My Wallet",
-        "حدد المستندات المتوفرة لديك لحساب الجاهزية وترتيب الإجراءات.\n"
-        "Select documents you already own to compute readiness scores and rank procedures.",
-    ),
-    (
-        "prerequisites",
-        "سلسلة المتطلبات",
-        "Prerequisites",
-        "استعرض شجرة المستندات الناقصة والمدة الحرجة والتكلفة التقديرية.\n"
-        "Inspect the multi-hop prerequisite tree, critical-path days, sequential days, and fees.",
-    ),
-    (
-        "xray",
-        "مختبر تحليل الاسترجاع",
-        "IR X-Ray",
-        "تتبع خطوات المعالجة والأوزان ومنحنيات التقييم خطوة بخطوة.\n"
-        "Inspect term weights, scoring breakdowns, evaluation curves, and trace steps.",
-    ),
-)
+_UI_STRINGS: dict[str, dict[str, str]] = {
+    "ar": {
+        "window_title": "مصلحة فايندر — مرشد الإجراءات الحكومية والجامعية الذكي",
+        "app_title": "مصلحة فايندر",
+        "app_subtitle": "محرك الاسترجاع الذكي للإجراءات الحكومية والجامعية المصرية",
+        "wallet_btn": "محفظتي ({count})",
+        "wallet_tooltip": "فتح محفظة المستندات المملوكة لحساب الجاهزية",
+        "lang_btn": "English",
+        "lang_tooltip": "التبديل إلى الواجهة الإنجليزية (LTR)",
+        "status_ready": "جاهز للبحث والاستعلام",
+        "status_running": "جارٍ التنفيذ...",
+        "status_selected": "الإجراء المحدد: {title}",
+        "tab_search": "البحث الذكي",
+        "tab_wallet": "محفظة المستندات",
+        "tab_prerequisites": "شجرة المتطلبات والتفاصيل",
+        "tab_xray": "مختبر التحليل (IR X-Ray)",
+    },
+    "en": {
+        "window_title": "MaslahaFinder — Bilingual Egyptian Government & University Procedures IR",
+        "app_title": "MaslahaFinder",
+        "app_subtitle": "Bilingual Information Retrieval & Prerequisite Advisor for Egyptian Procedures",
+        "wallet_btn": "My Wallet ({count})",
+        "wallet_tooltip": "Open My Documents Wallet to update readiness scores",
+        "lang_btn": "العربية",
+        "lang_tooltip": "Switch to Arabic interface (RTL)",
+        "status_ready": "Ready",
+        "status_running": "Processing...",
+        "status_selected": "Selected procedure: {title}",
+        "tab_search": "Smart Search",
+        "tab_wallet": "My Documents Wallet",
+        "tab_prerequisites": "Prerequisites & Details",
+        "tab_xray": "IR X-Ray Inspector",
+    },
+}
 
 
 def load_cairo_font(point_size: int = 10) -> QFont:
-    """Register bundled ``Cairo-Regular.ttf`` via ``get_resource_path`` and return a ``QFont``.
-
-    Safe to call in headless offscreen tests or when a font file is empty/missing.
-    """
-    family = "Cairo"
-    try:
-        font_path = get_resource_path(CAIRO_FONT_REL_PATH)
-        if font_path.is_file() and font_path.stat().st_size > 0:
-            font_id = QFontDatabase.addApplicationFont(str(font_path))
-            if font_id != -1:
-                families = QFontDatabase.applicationFontFamilies(font_id)
-                if families:
-                    family = families[0]
-    except OSError:
-        pass
-
-    font = QFont(family, point_size)
-    app = QApplication.instance()
-    if isinstance(app, QApplication):
-        app.setFont(font)
+    """Register bundled Cairo-Regular.ttf via get_resource_path and return QFont."""
+    global _FONT_LOADED
+    if not _FONT_LOADED:
+        try:
+            font_path = get_resource_path("data/dictionaries/fonts/Cairo-Regular.ttf")
+            if font_path.exists():
+                font_id = QFontDatabase.addApplicationFont(str(font_path))
+                if font_id != -1:
+                    _FONT_LOADED = True
+        except Exception:
+            pass
+    font = QFont("Cairo", point_size)
+    font.setStyleStrategy(QFont.StyleStrategy.PreferAntialias)
     return font
 
 
-class WorkerSignals(QObject):
-    """Thread-safe Qt signals emitted by :class:`AsyncTaskRunnable`."""
+def build_global_stylesheet() -> str:
+    """Return the unified Nile Navy (#0B1F3A) & Emerald Teal (#0F766E) QSS."""
+    return """
+    /* ===== Base Workspace ===== */
+    QMainWindow, QWidget#central_workspace {
+        background-color: #F4F6F9;
+        color: #0F172A;
+        font-family: "Cairo", "Segoe UI", "Tahoma", sans-serif;
+        font-size: 13px;
+    }
 
-    started = Signal()
-    progress = Signal(int)
+    QWidget {
+        font-family: "Cairo", "Segoe UI", "Tahoma", sans-serif;
+        color: #0F172A;
+    }
+
+    /* ===== Executive Nile Navy Header ===== */
+    QFrame#header_bar {
+        background-color: #0B1F3A;
+        border-bottom: 3px solid #0D9488;
+    }
+
+    QLabel#app_title_label {
+        color: #FFFFFF;
+        font-size: 20px;
+        font-weight: 700;
+        background: transparent;
+    }
+
+    QLabel#app_subtitle_label {
+        color: #94A3B8;
+        font-size: 12px;
+        font-weight: 400;
+        background: transparent;
+    }
+
+    QPushButton#wallet_badge_button {
+        background-color: #16325B;
+        color: #FFFFFF;
+        border: 1px solid #14B8A6;
+        border-radius: 8px;
+        padding: 7px 14px;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    QPushButton#wallet_badge_button:hover {
+        background-color: #1E4276;
+        border-color: #2DD4BF;
+    }
+
+    QPushButton#wallet_badge_button:pressed {
+        background-color: #0F2749;
+    }
+
+    QPushButton#lang_toggle_button {
+        background-color: #0D9488;
+        color: #FFFFFF;
+        border: 1px solid #14B8A6;
+        border-radius: 8px;
+        padding: 7px 16px;
+        font-size: 13px;
+        font-weight: 700;
+    }
+
+    QPushButton#lang_toggle_button:hover {
+        background-color: #0F766E;
+    }
+
+    QPushButton#lang_toggle_button:pressed {
+        background-color: #115E59;
+    }
+
+    /* ===== Main Navigation Tabs ===== */
+    QTabWidget#main_tabs::pane {
+        border: 1px solid #CBD5E1;
+        border-radius: 8px;
+        background-color: #F4F6F9;
+        top: -1px;
+    }
+
+    QTabWidget#main_tabs > QTabBar::tab {
+        background-color: #E2E8F0;
+        color: #475569;
+        border: 1px solid #CBD5E1;
+        border-bottom: none;
+        border-top-left-radius: 8px;
+        border-top-right-radius: 8px;
+        padding: 9px 18px;
+        margin-right: 4px;
+        margin-left: 4px;
+        font-size: 13px;
+        font-weight: 600;
+    }
+
+    QTabWidget#main_tabs > QTabBar::tab:hover {
+        background-color: #F1F5F9;
+        color: #0F172A;
+    }
+
+    QTabWidget#main_tabs > QTabBar::tab:selected {
+        background-color: #FFFFFF;
+        color: #0B1F3A;
+        font-weight: 700;
+        border-bottom: 3px solid #0F766E;
+    }
+
+    /* Sub-tabs (e.g., inside X-Ray panel) */
+    QTabWidget#xray_subtabs::pane {
+        border: 1px solid #CBD5E1;
+        border-radius: 8px;
+        background-color: #FFFFFF;
+        top: -1px;
+    }
+
+    QTabWidget#xray_subtabs > QTabBar::tab {
+        background-color: #F1F5F9;
+        color: #475569;
+        border: 1px solid #CBD5E1;
+        border-bottom: none;
+        border-top-left-radius: 6px;
+        border-top-right-radius: 6px;
+        padding: 7px 14px;
+        margin-right: 3px;
+        font-weight: 600;
+    }
+
+    QTabWidget#xray_subtabs > QTabBar::tab:selected {
+        background-color: #FFFFFF;
+        color: #0F766E;
+        font-weight: 700;
+        border-bottom: 3px solid #0F766E;
+    }
+
+    /* ===== Elevated Cards & Containers ===== */
+    QFrame#elevated_card,
+    QFrame#kpi_card,
+    QFrame#wallet_summary_card,
+    QFrame#detail_card,
+    QFrame#search_controls_card,
+    QFrame#xray_toolbar_card {
+        background-color: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        border-radius: 10px;
+    }
+
+    QFrame#procedure_card {
+        background-color: #FFFFFF;
+        border: 1px solid #CBD5E1;
+        border-radius: 10px;
+    }
+
+    QFrame#procedure_card:hover {
+        border: 1px solid #0D9488;
+        background-color: #FAFCFF;
+    }
+
+    QFrame#did_you_mean_banner {
+        background-color: #FEF3C7;
+        border: 1px solid #F59E0B;
+        border-radius: 8px;
+    }
+
+    QFrame#cycle_warning_banner {
+        background-color: #FEF2F2;
+        border: 1px solid #EF4444;
+        border-radius: 8px;
+    }
+
+    /* ===== Primary & Secondary Buttons ===== */
+    QPushButton#primary_btn {
+        background-color: #0F766E;
+        color: #FFFFFF;
+        border: 1px solid #0F766E;
+        border-radius: 7px;
+        padding: 7px 16px;
+        font-weight: 700;
+    }
+
+    QPushButton#primary_btn:hover {
+        background-color: #0D9488;
+        border-color: #0D9488;
+    }
+
+    QPushButton#primary_btn:pressed {
+        background-color: #115E59;
+    }
+
+    QPushButton#primary_btn:disabled {
+        background-color: #94A3B8;
+        border-color: #94A3B8;
+        color: #F8FAFC;
+    }
+
+    QPushButton#secondary_btn {
+        background-color: #FFFFFF;
+        color: #1E293B;
+        border: 1px solid #CBD5E1;
+        border-radius: 7px;
+        padding: 7px 14px;
+        font-weight: 600;
+    }
+
+    QPushButton#secondary_btn:hover {
+        background-color: #F1F5F9;
+        border-color: #94A3B8;
+    }
+
+    QPushButton#secondary_btn:pressed {
+        background-color: #E2E8F0;
+    }
+
+    QPushButton#secondary_btn:disabled {
+        color: #94A3B8;
+        background-color: #F8FAFC;
+    }
+
+    QPushButton#link_btn {
+        background-color: #EFF6FF;
+        color: #1D4ED8;
+        border: 1px solid #BFDBFE;
+        border-radius: 7px;
+        padding: 7px 14px;
+        font-weight: 600;
+    }
+
+    QPushButton#link_btn:hover {
+        background-color: #DBEAFE;
+    }
+
+    /* Feedback Toggle Pills on ProcedureCard */
+    QPushButton#relevant_pill {
+        background-color: #FFFFFF;
+        color: #1E293B;
+        border: 1px solid #CBD5E1;
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    QPushButton#relevant_pill:hover {
+        background-color: #ECFDF5;
+        border-color: #10B981;
+    }
+
+    QPushButton#relevant_pill:checked {
+        background-color: #059669;
+        color: #FFFFFF;
+        border-color: #059669;
+    }
+
+    QPushButton#non_relevant_pill {
+        background-color: #FFFFFF;
+        color: #1E293B;
+        border: 1px solid #CBD5E1;
+        border-radius: 6px;
+        padding: 4px 10px;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    QPushButton#non_relevant_pill:hover {
+        background-color: #FEF2F2;
+        border-color: #EF4444;
+    }
+
+    QPushButton#non_relevant_pill:checked {
+        background-color: #DC2626;
+        color: #FFFFFF;
+        border-color: #DC2626;
+    }
+
+    /* ===== Form Inputs & Combos ===== */
+    QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {
+        background-color: #FFFFFF;
+        color: #0F172A;
+        border: 1px solid #CBD5E1;
+        border-radius: 7px;
+        padding: 6px 10px;
+        min-height: 22px;
+    }
+
+    QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {
+        border: 1px solid #0D9488;
+    }
+
+    QComboBox::drop-down {
+        border: none;
+        width: 24px;
+    }
+
+    QComboBox QAbstractItemView {
+        background-color: #FFFFFF;
+        color: #0F172A;
+        border: 1px solid #CBD5E1;
+        selection-background-color: #0F766E;
+        selection-color: #FFFFFF;
+    }
+
+    /* ===== Progress Bars ===== */
+    QProgressBar {
+        background-color: #E2E8F0;
+        border: none;
+        border-radius: 5px;
+        text-align: center;
+        color: #0F172A;
+        font-size: 11px;
+        font-weight: 700;
+        min-height: 10px;
+    }
+
+    QProgressBar::chunk {
+        background-color: #0D9488;
+        border-radius: 5px;
+    }
+
+    QProgressBar#global_progress_bar {
+        background-color: #E2E8F0;
+        border-radius: 4px;
+        max-height: 8px;
+    }
+
+    /* ===== Tables & Trees ===== */
+    QTableWidget, QTreeWidget {
+        background-color: #FFFFFF;
+        alternate-background-color: #F8FAFC;
+        color: #0F172A;
+        border: 1px solid #CBD5E1;
+        border-radius: 8px;
+        gridline-color: #E2E8F0;
+        selection-background-color: #CCFBF1;
+        selection-color: #0B1F3A;
+    }
+
+    QHeaderView::section {
+        background-color: #0B1F3A;
+        color: #FFFFFF;
+        font-weight: 700;
+        padding: 8px 12px;
+        border: none;
+        border-right: 1px solid #1E3A5F;
+    }
+
+    QTreeWidget::item, QTableWidget::item {
+        padding: 6px 8px;
+    }
+
+    /* ===== Scroll Areas & Bars ===== */
+    QScrollArea {
+        border: none;
+        background: transparent;
+    }
+
+    QScrollBar:vertical {
+        background: #F1F5F9;
+        width: 10px;
+        border-radius: 5px;
+    }
+
+    QScrollBar::handle:vertical {
+        background: #94A3B8;
+        border-radius: 5px;
+        min-height: 24px;
+    }
+
+    QScrollBar::handle:vertical:hover {
+        background: #64748B;
+    }
+
+    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
+        height: 0px;
+    }
+
+    /* ===== Permanent Footer Disclaimer ===== */
+    QFrame#footer_bar {
+        background-color: #E2E8F0;
+        border-top: 1px solid #CBD5E1;
+    }
+
+    QLabel#disclaimer_label {
+        color: #334155;
+        font-size: 12px;
+        font-weight: 600;
+        background: transparent;
+    }
+
+    QLabel#status_label {
+        color: #475569;
+        font-size: 12px;
+        background: transparent;
+    }
+    """
+
+
+class _WorkerSignals(QObject):
+    """Qt signal carrier for QRunnable background tasks."""
+
     result = Signal(object)
     error = Signal(str)
     finished = Signal()
+    progress = Signal(int)
 
 
-class AsyncTaskRunnable(QRunnable):
-    """``QRunnable`` wrapper executing a callable on ``QThreadPool`` safely."""
+class _AsyncWorker(QRunnable):
+    """Execute a pure Python callable on QThreadPool and emit typed Qt signals."""
 
-    def __init__(
-        self,
-        fn: Callable[..., Any],
-        *args: Any,
-        inject_progress: bool = False,
-        **kwargs: Any,
-    ) -> None:
+    def __init__(self, fn: Callable[..., Any]) -> None:
         super().__init__()
-        self.setAutoDelete(False)
+        self.setAutoDelete(True)
         self.fn = fn
-        self.args = args
-        self.kwargs = dict(kwargs)
-        self.inject_progress = inject_progress
-        self.signals = WorkerSignals()
+        self.signals = _WorkerSignals()
 
-    def _emit_progress(self, value: int) -> None:
-        clamped = max(0, min(100, int(value)))
-        self.signals.progress.emit(clamped)
-
-    @Slot()
     def run(self) -> None:
-        self.signals.started.emit()
         try:
-            call_kwargs = dict(self.kwargs)
-            if self.inject_progress and _accepts_progress_callback(self.fn):
-                call_kwargs.setdefault("progress_callback", self._emit_progress)
-            output = self.fn(*self.args, **call_kwargs)
-        except Exception as exc:  # noqa: BLE001
-            self.signals.error.emit(f"{type(exc).__name__}: {exc}")
+            sig = inspect.signature(self.fn)
+            if len(sig.parameters) >= 1:
+                output = self.fn(self.signals.progress.emit)
+            else:
+                output = self.fn()
+        except Exception as exc:
+            detail = f"{exc}\n{traceback.format_exc()}"
+            self.signals.error.emit(detail)
         else:
             self.signals.result.emit(output)
         finally:
             self.signals.finished.emit()
 
 
-def _accepts_progress_callback(fn: Callable[..., Any]) -> bool:
-    """Return True if ``fn`` accepts a ``progress_callback`` keyword parameter."""
-    try:
-        sig = inspect.signature(fn)
-    except (TypeError, ValueError):
-        return False
-    for param in sig.parameters.values():
-        if param.name == "progress_callback":
-            return True
-        if param.kind == inspect.Parameter.VAR_KEYWORD:
-            return True
-    return False
-
-
-class _TabPlaceholderWidget(QWidget):
-    """Clean bilingual placeholder widget hosted until real tab views (#14–#17) mount."""
-
-    def __init__(
-        self,
-        key: str,
-        title_ar: str,
-        title_en: str,
-        description: str,
-        parent: QWidget | None = None,
-    ) -> None:
-        super().__init__(parent)
-        self.tab_key = key
-        self.setObjectName(f"placeholder_{key}")
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(28, 28, 28, 28)
-        layout.setSpacing(12)
-
-        card = QFrame(self)
-        card.setObjectName(f"placeholder_card_{key}")
-        card.setStyleSheet(
-            "QFrame { background-color: #FFFFFF; border: 1px solid #CBD5E1; "
-            "border-radius: 10px; }"
-        )
-        card_layout = QVBoxLayout(card)
-        card_layout.setContentsMargins(24, 24, 24, 24)
-        card_layout.setSpacing(10)
-
-        self.heading_label = QLabel(f"{title_ar}  |  {title_en}", card)
-        heading_font = QFont(self.font())
-        heading_font.setPointSize(13)
-        heading_font.setBold(True)
-        self.heading_label.setFont(heading_font)
-        self.heading_label.setWordWrap(True)
-        self.heading_label.setStyleSheet("color: #102A43; border: none;")
-
-        self.body_label = QLabel(description, card)
-        self.body_label.setWordWrap(True)
-        self.body_label.setStyleSheet("color: #334E68; border: none;")
-
-        card_layout.addWidget(self.heading_label)
-        card_layout.addWidget(self.body_label)
-        card_layout.addStretch(1)
-
-        layout.addWidget(card)
-        layout.addStretch(1)
-
-
 class MainWindow(QMainWindow):
-    """Primary desktop window for MaslahaFinder with RTL/LTR & async runner."""
+    """Top-level bilingual RTL/LTR executive window for MaslahaFinder."""
 
-    wallet_changed = Signal(object)
-    procedure_selected = Signal(str)
-    direction_changed = Signal(Qt.LayoutDirection)
+    direction_changed = Signal(object)
     language_changed = Signal(str)
+    wallet_changed = Signal(object)
+    procedure_selected = Signal(object)
+    async_started = Signal(str)
+    async_finished = Signal(str)
+    async_error = Signal(str)
 
-    def __init__(
-        self,
-        parent: QWidget | None = None,
-        *,
-        thread_pool: QThreadPool | None = None,
-        initial_direction: Qt.LayoutDirection = Qt.LayoutDirection.RightToLeft,
-    ) -> None:
+    def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._thread_pool = thread_pool or QThreadPool.globalInstance()
-        self._active_runnables: set[AsyncTaskRunnable] = set()
-        self._active_tasks = 0
-        self._owned_doc_ids: set[str] = set()
-        self._tab_titles: dict[str, tuple[str, str]] = {}
-        self._tab_widgets: dict[str, QWidget] = {}
+        self.setObjectName("MainWindow")
+        self.resize(1320, 860)
+        self.setMinimumSize(1024, 680)
 
-        self.app_font = load_cairo_font(10)
-        self.setFont(self.app_font)
-        self.setObjectName("MaslahaFinderMainWindow")
-        self.resize(1120, 760)
-        self.setMinimumSize(860, 580)
+        app = QApplication.instance()
+        cairo = load_cairo_font(10)
+        if app is not None:
+            app.setFont(cairo)
+        self.setFont(cairo)
+
+        self.current_language: str = "ar"
+        self.current_direction: Qt.LayoutDirection = Qt.LayoutDirection.RightToLeft
+        self._owned_doc_ids: set[str] = set()
+        self._tab_widgets: dict[str, QWidget] = {}
+        self._tab_labels: dict[str, tuple[str, str]] = {}
+        self._active_workers: set[_WorkerSignals] = set()
+        self._thread_pool = QThreadPool.globalInstance()
 
         self._build_ui()
-        self.set_layout_direction_mode(initial_direction)
+        self.setStyleSheet(build_global_stylesheet())
+        self._register_default_tabs()
+        self.set_language("ar")
 
     # ------------------------------------------------------------------ #
-    # UI Construction                                                    #
+    # UI Construction
     # ------------------------------------------------------------------ #
     def _build_ui(self) -> None:
         central = QWidget(self)
-        central.setObjectName("central_container")
-        central.setStyleSheet("background-color: #F8FAFC;")
-        self.setCentralWidget(central)
-
+        central.setObjectName("central_workspace")
         root_layout = QVBoxLayout(central)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
 
-        # 1. Top Header Bar
+        # 1. Deep Nile Navy Header Bar
         self.header_bar = QFrame(central)
         self.header_bar.setObjectName("header_bar")
-        self.header_bar.setStyleSheet(
-            "QFrame#header_bar { background-color: #102A43; border-bottom: 2px solid #0D9488; }"
-        )
         header_layout = QHBoxLayout(self.header_bar)
-        header_layout.setContentsMargins(18, 12, 18, 12)
-        header_layout.setSpacing(12)
+        header_layout.setContentsMargins(20, 12, 20, 12)
+        header_layout.setSpacing(14)
 
         title_col = QVBoxLayout()
+        title_col.setContentsMargins(0, 0, 0, 0)
         title_col.setSpacing(2)
 
-        self.title_label = QLabel("مصلحة فايندر  |  MaslahaFinder", self.header_bar)
-        self.title_label.setObjectName("header_title_label")
-        title_font = QFont(self.app_font)
-        title_font.setPointSize(14)
-        title_font.setBold(True)
-        self.title_label.setFont(title_font)
-        self.title_label.setStyleSheet("color: #FFFFFF; background: transparent;")
+        self.app_title_label = QLabel(self.header_bar)
+        self.app_title_label.setObjectName("app_title_label")
+        title_col.addWidget(self.app_title_label)
 
-        self.subtitle_label = QLabel(
-            "محرك البحث الذكي للإجراءات الحكومية والجامعية المصرية",
-            self.header_bar,
-        )
-        self.subtitle_label.setObjectName("header_subtitle_label")
-        subtitle_font = QFont(self.app_font)
-        subtitle_font.setPointSize(9)
-        self.subtitle_label.setFont(subtitle_font)
-        self.subtitle_label.setStyleSheet("color: #BCCCDC; background: transparent;")
+        self.app_subtitle_label = QLabel(self.header_bar)
+        self.app_subtitle_label.setObjectName("app_subtitle_label")
+        title_col.addWidget(self.app_subtitle_label)
 
-        title_col.addWidget(self.title_label)
-        title_col.addWidget(self.subtitle_label)
+        header_layout.addLayout(title_col, stretch=1)
 
         self.wallet_badge_button = QPushButton(self.header_bar)
         self.wallet_badge_button.setObjectName("wallet_badge_button")
         self.wallet_badge_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.wallet_badge_button.setStyleSheet(
-            "QPushButton#wallet_badge_button {"
-            "  background-color: #1E3A5F; color: #E6FFFA; border: 1px solid #0D9488;"
-            "  border-radius: 6px; padding: 6px 12px; font-weight: bold;"
-            "}"
-            "QPushButton#wallet_badge_button:hover { background-color: #244775; }"
-        )
         self.wallet_badge_button.clicked.connect(self.show_wallet_tab)
+        header_layout.addWidget(self.wallet_badge_button)
 
-        self.direction_button = QPushButton(self.header_bar)
-        self.direction_button.setObjectName("direction_switch_button")
-        self.direction_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.direction_button.setStyleSheet(
-            "QPushButton#direction_switch_button {"
-            "  background-color: #0D9488; color: #FFFFFF; border: none;"
-            "  border-radius: 6px; padding: 6px 14px; font-weight: bold;"
-            "}"
-            "QPushButton#direction_switch_button:hover { background-color: #0F766E; }"
-        )
-        self.direction_button.clicked.connect(self.toggle_layout_direction)
+        self.lang_toggle_button = QPushButton(self.header_bar)
+        self.lang_toggle_button.setObjectName("lang_toggle_button")
+        self.lang_toggle_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.lang_toggle_button.clicked.connect(self.toggle_language)
+        header_layout.addWidget(self.lang_toggle_button)
 
-        header_layout.addLayout(title_col, 1)
-        header_layout.addWidget(self.wallet_badge_button, 0)
-        header_layout.addWidget(self.direction_button, 0)
         root_layout.addWidget(self.header_bar)
 
-        # 2. Central Tab Workspace (#14, #15, #16, #17)
+        # 2. Main Tab Workspace
         workspace_container = QWidget(central)
-        workspace_container.setObjectName("workspace_container")
         workspace_layout = QVBoxLayout(workspace_container)
-        workspace_layout.setContentsMargins(14, 12, 14, 8)
+        workspace_layout.setContentsMargins(16, 12, 16, 10)
         workspace_layout.setSpacing(8)
 
-        self.tab_widget = QTabWidget(workspace_container)
-        self.tab_widget.setObjectName("main_tab_widget")
-        self.tab_widget.setDocumentMode(True)
-        self.tab_widget.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
+        self.tabs = QTabWidget(workspace_container)
+        self.tabs.setObjectName("main_tabs")
+        self.tabs.setDocumentMode(False)
+        self.tab_widget = self.tabs  # Public alias
+        workspace_layout.addWidget(self.tabs, stretch=1)
 
-        for key, title_ar, title_en, desc in TAB_SPECS:
-            self._tab_titles[key] = (title_ar, title_en)
-            placeholder = _TabPlaceholderWidget(
-                key=key,
-                title_ar=title_ar,
-                title_en=title_en,
-                description=desc,
-                parent=self.tab_widget,
-            )
-            self._tab_widgets[key] = placeholder
-            self.tab_widget.addTab(placeholder, title_ar)
+        root_layout.addWidget(workspace_container, stretch=1)
 
-        workspace_layout.addWidget(self.tab_widget, 1)
-        root_layout.addWidget(workspace_container, 1)
-
-        # 3. Bottom Status + Progress + D15 Disclaimer Footer
+        # 3. Permanent Bilingual Footer Disclaimer + Progress Strip
         self.footer_bar = QFrame(central)
         self.footer_bar.setObjectName("footer_bar")
-        self.footer_bar.setStyleSheet(
-            "QFrame#footer_bar { background-color: #F1F5F9; border-top: 1px solid #CBD5E1; }"
-        )
-        footer_layout = QVBoxLayout(self.footer_bar)
-        footer_layout.setContentsMargins(16, 6, 16, 8)
-        footer_layout.setSpacing(4)
+        footer_layout = QHBoxLayout(self.footer_bar)
+        footer_layout.setContentsMargins(18, 7, 18, 7)
+        footer_layout.setSpacing(12)
 
-        status_row = QHBoxLayout()
-        status_row.setSpacing(10)
+        self.disclaimer_label = QLabel(DISCLAIMER_TEXT, self.footer_bar)
+        self.disclaimer_label.setObjectName("disclaimer_label")
+        self.disclaimer_label.setWordWrap(True)
+        footer_layout.addWidget(self.disclaimer_label, stretch=3)
 
-        self.status_label = QLabel("جاهز  |  Ready", self.footer_bar)
+        self.status_label = QLabel(self.footer_bar)
         self.status_label.setObjectName("status_label")
-        status_font = QFont(self.app_font)
-        status_font.setPointSize(9)
-        self.status_label.setFont(status_font)
-        self.status_label.setStyleSheet("color: #334E68; background: transparent;")
+        footer_layout.addWidget(self.status_label, stretch=1)
 
         self.progress_bar = QProgressBar(self.footer_bar)
-        self.progress_bar.setObjectName("async_progress_bar")
+        self.progress_bar.setObjectName("global_progress_bar")
+        self.progress_bar.setFixedWidth(160)
         self.progress_bar.setRange(0, 100)
         self.progress_bar.setValue(0)
-        self.progress_bar.setTextVisible(True)
-        self.progress_bar.setMinimumWidth(180)
-        self.progress_bar.setMaximumWidth(280)
-        self.progress_bar.setVisible(False)
+        self.progress_bar.setTextVisible(False)
+        self.progress_bar.hide()
+        footer_layout.addWidget(self.progress_bar)
 
-        status_row.addWidget(self.status_label, 1)
-        status_row.addWidget(self.progress_bar, 0)
-
-        self.footer_disclaimer_label = QLabel(D15_DISCLAIMER_TEXT, self.footer_bar)
-        self.footer_disclaimer_label.setObjectName("footer_disclaimer_label")
-        disclaimer_font = QFont(self.app_font)
-        disclaimer_font.setPointSize(9)
-        self.footer_disclaimer_label.setFont(disclaimer_font)
-        self.footer_disclaimer_label.setWordWrap(True)
-        self.footer_disclaimer_label.setStyleSheet(
-            "color: #486581; background: transparent; padding-top: 2px;"
-        )
-
-        footer_layout.addLayout(status_row)
-        footer_layout.addWidget(self.footer_disclaimer_label)
         root_layout.addWidget(self.footer_bar)
 
-        self._refresh_wallet_badge()
+        # Keep QMainWindow statusBar unobtrusive
+        sb = QStatusBar(self)
+        sb.setObjectName("hidden_status_bar")
+        sb.hide()
+        self.setStatusBar(sb)
+
+        self.setCentralWidget(central)
+
+    def _register_default_tabs(self) -> None:
+        """Mount lightweight placeholder widgets so standalone tests can switch tabs."""
+        defaults = [
+            ("search", _UI_STRINGS["ar"]["tab_search"], _UI_STRINGS["en"]["tab_search"]),
+            ("wallet", _UI_STRINGS["ar"]["tab_wallet"], _UI_STRINGS["en"]["tab_wallet"]),
+            (
+                "prerequisites",
+                _UI_STRINGS["ar"]["tab_prerequisites"],
+                _UI_STRINGS["en"]["tab_prerequisites"],
+            ),
+            ("xray", _UI_STRINGS["ar"]["tab_xray"], _UI_STRINGS["en"]["tab_xray"]),
+        ]
+        for key, label_ar, label_en in defaults:
+            placeholder = QWidget(self.tabs)
+            placeholder.setObjectName(f"placeholder_{key}")
+            self.set_tab_widget(key, placeholder, label_ar, label_en)
 
     # ------------------------------------------------------------------ #
-    # Public Properties & Tab Integration API (#14–#17, #19)             #
+    # Tab Registry & Navigation API
     # ------------------------------------------------------------------ #
-    @property
-    def owned_doc_ids(self) -> set[str]:
-        """Return a defensive copy of the currently active wallet document IDs."""
-        return set(self._owned_doc_ids)
-
-    @property
-    def search_tab(self) -> QWidget | None:
-        return self._tab_widgets.get("search")
-
-    @property
-    def wallet_tab(self) -> QWidget | None:
-        return self._tab_widgets.get("wallet")
-
-    @property
-    def prerequisite_tab(self) -> QWidget | None:
-        return self._tab_widgets.get("prerequisites")
-
-    @property
-    def xray_tab(self) -> QWidget | None:
-        return self._tab_widgets.get("xray")
-
-    def get_tab_widget(self, key: str) -> QWidget | None:
-        """Retrieve the widget currently mounted in tab ``key``."""
-        return self._tab_widgets.get(key)
-
     def set_tab_widget(
         self,
         key: str,
         widget: QWidget,
-        title_ar: str | None = None,
-        title_en: str | None = None,
+        label_ar: str,
+        label_en: str,
     ) -> int:
-        """Mount ``widget`` into canonical tab ``key`` (or append if custom).
+        """Mount or replace a named tab in ``self._tab_widgets`` and ``self.tabs``."""
+        self._tab_labels[key] = (label_ar, label_en)
+        title = label_ar if self.current_language == "ar" else label_en
 
-        Preserves tab index, active selection, and current RTL/LTR direction.
-        """
         existing = self._tab_widgets.get(key)
-        current_ar, current_en = self._tab_titles.get(key, (key, key))
-        new_ar = title_ar if title_ar is not None else current_ar
-        new_en = title_en if title_en is not None else current_en
-        self._tab_titles[key] = (new_ar, new_en)
-
-        widget.setLayoutDirection(self.layoutDirection())
-        label = (
-            new_ar
-            if self.layoutDirection() == Qt.LayoutDirection.RightToLeft
-            else new_en
-        )
-
         if existing is not None:
-            idx = self.tab_widget.indexOf(existing)
+            idx = self.tabs.indexOf(existing)
             if idx != -1:
-                was_current = self.tab_widget.currentIndex() == idx
-                self.tab_widget.removeTab(idx)
+                was_current = self.tabs.currentIndex() == idx
+                self.tabs.removeTab(idx)
                 existing.deleteLater()
-                inserted_idx = self.tab_widget.insertTab(idx, widget, label)
+                new_idx = self.tabs.insertTab(idx, widget, title)
                 self._tab_widgets[key] = widget
                 if was_current:
-                    self.tab_widget.setCurrentIndex(inserted_idx)
-                return inserted_idx
+                    self.tabs.setCurrentIndex(new_idx)
+                self._sync_child_language(widget)
+                return new_idx
 
-        inserted_idx = self.tab_widget.addTab(widget, label)
+        new_idx = self.tabs.addTab(widget, title)
         self._tab_widgets[key] = widget
-        return inserted_idx
+        self._sync_child_language(widget)
+        return new_idx
 
-    @Slot(str)
-    def switch_to_tab(self, key: str) -> None:
-        """Activate the tab registered under ``key`` if present."""
+    def get_tab_widget(self, key: str) -> QWidget | None:
+        """Return the mounted widget for ``key`` if present."""
+        return self._tab_widgets.get(key)
+
+    def show_tab(self, key: str) -> None:
+        """Activate the tab registered under ``key``."""
         widget = self._tab_widgets.get(key)
-        if widget is not None:
-            idx = self.tab_widget.indexOf(widget)
-            if idx != -1:
-                self.tab_widget.setCurrentIndex(idx)
+        if widget is not None and self.tabs.indexOf(widget) != -1:
+            self.tabs.setCurrentWidget(widget)
 
-    @Slot()
     def show_search_tab(self) -> None:
-        self.switch_to_tab("search")
+        """Switch to the Smart Search tab."""
+        self.show_tab("search")
 
-    @Slot()
     def show_wallet_tab(self) -> None:
-        self.switch_to_tab("wallet")
+        """Switch to the My Documents Wallet tab."""
+        self.show_tab("wallet")
 
-    @Slot()
     def show_prerequisites_tab(self) -> None:
-        self.switch_to_tab("prerequisites")
+        """Switch to the Prerequisites & Details tab."""
+        self.show_tab("prerequisites")
 
-    @Slot()
     def show_xray_tab(self) -> None:
-        self.switch_to_tab("xray")
+        """Switch to the IR X-Ray Inspector tab."""
+        self.show_tab("xray")
 
     # ------------------------------------------------------------------ #
-    # Cross-Tab Synchronization Slots                                    #
-    # ------------------------------------------------------------------ #
-    @Slot(object)
-    def on_wallet_changed(self, owned_doc_ids: Iterable[str]) -> None:
-        """Update wallet state, refresh header badge, and broadcast ``wallet_changed``."""
-        normalized = {str(doc_id) for doc_id in owned_doc_ids if str(doc_id)}
-        if normalized == self._owned_doc_ids:
-            self._refresh_wallet_badge()
-            return
-        self._owned_doc_ids = normalized
-        self._refresh_wallet_badge()
-        self.wallet_changed.emit(set(self._owned_doc_ids))
-
-    @Slot(str)
-    def on_procedure_selected(self, doc_id: str) -> None:
-        """Broadcast selected procedure ID and focus the Prerequisites tab."""
-        clean_id = str(doc_id).strip()
-        if not clean_id:
-            return
-        self.show_prerequisites_tab()
-        self.procedure_selected.emit(clean_id)
-
-    @Slot(str)
-    def set_status_message(self, message: str) -> None:
-        """Update the footer status label safely."""
-        self.status_label.setText(message)
-
-    def _refresh_wallet_badge(self) -> None:
-        count = len(self._owned_doc_ids)
-        if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
-            self.wallet_badge_button.setText(f"المحفظة: {count} مستند")
-        else:
-            self.wallet_badge_button.setText(f"Wallet: {count} docs")
-
-    # ------------------------------------------------------------------ #
-    # RTL / LTR Layout Direction Switcher                                #
+    # Bilingual RTL / LTR Switching
     # ------------------------------------------------------------------ #
     @property
-    def current_language(self) -> str:
-        """Return ``'ar'`` when RTL is active, otherwise ``'en'``."""
-        return (
-            "ar"
-            if self.layoutDirection() == Qt.LayoutDirection.RightToLeft
-            else "en"
-        )
+    def language(self) -> str:
+        return self.current_language
 
-    def set_layout_direction_mode(self, direction: Qt.LayoutDirection) -> None:
-        """Apply RTL or LTR layout direction across window, app, and child tabs."""
-        is_rtl = direction == Qt.LayoutDirection.RightToLeft
-
-        app = QApplication.instance()
-        if isinstance(app, QApplication):
-            app.setLayoutDirection(direction)
-
-        self.setLayoutDirection(direction)
-        if self.centralWidget() is not None:
-            self.centralWidget().setLayoutDirection(direction)
-        self.header_bar.setLayoutDirection(direction)
-        self.tab_widget.setLayoutDirection(direction)
-        self.footer_bar.setLayoutDirection(direction)
-
-        for key, widget in self._tab_widgets.items():
-            widget.setLayoutDirection(direction)
-            idx = self.tab_widget.indexOf(widget)
-            if idx != -1 and key in self._tab_titles:
-                title_ar, title_en = self._tab_titles[key]
-                self.tab_widget.setTabText(idx, title_ar if is_rtl else title_en)
-
-        if is_rtl:
-            self.setWindowTitle("مصلحة فايندر — MaslahaFinder")
-            self.subtitle_label.setText(
-                "محرك البحث الذكي للإجراءات الحكومية والجامعية المصرية"
-            )
-            self.direction_button.setText("English (LTR)")
-            align = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-        else:
-            self.setWindowTitle("MaslahaFinder — Egyptian Procedures IR Engine")
-            self.subtitle_label.setText(
-                "Offline Bilingual Search & Prerequisite Guide for Egyptian Procedures"
-            )
-            self.direction_button.setText("العربية (RTL)")
-            align = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-
-        self.title_label.setAlignment(align)
-        self.subtitle_label.setAlignment(align)
-        self.status_label.setAlignment(align)
-        self.footer_disclaimer_label.setAlignment(align)
-        self._refresh_wallet_badge()
-
-        if self.centralWidget() is not None and self.centralWidget().layout() is not None:
-            self.centralWidget().layout().activate()
-
-        self.direction_changed.emit(direction)
-        self.language_changed.emit("ar" if is_rtl else "en")
-
-    @Slot(str)
     def set_language(self, lang: str) -> None:
-        """Switch UI language/direction using ``'ar'`` (RTL) or ``'en'`` (LTR)."""
-        normalized = lang.strip().lower()
-        if normalized == "ar":
-            self.set_layout_direction_mode(Qt.LayoutDirection.RightToLeft)
-        elif normalized == "en":
-            self.set_layout_direction_mode(Qt.LayoutDirection.LeftToRight)
-        else:
-            raise ValueError(f"Unsupported language code: {lang!r} (expected 'ar' or 'en')")
-
-    @Slot()
-    def toggle_layout_direction(self) -> Qt.LayoutDirection:
-        """Toggle between Arabic RTL and English LTR and return the new direction."""
-        next_dir = (
-            Qt.LayoutDirection.LeftToRight
-            if self.layoutDirection() == Qt.LayoutDirection.RightToLeft
-            else Qt.LayoutDirection.RightToLeft
+        """Switch the active UI language ('ar' or 'en') and update layout direction."""
+        normalized = "en" if str(lang).strip().lower().startswith("en") else "ar"
+        self.current_language = normalized
+        target_dir = (
+            Qt.LayoutDirection.RightToLeft
+            if normalized == "ar"
+            else Qt.LayoutDirection.LeftToRight
         )
-        self.set_layout_direction_mode(next_dir)
-        return next_dir
+        self._apply_direction(target_dir)
+        self.retranslate_ui(normalized)
+        self.language_changed.emit(normalized)
+
+    def toggle_language(self) -> None:
+        """Toggle between Arabic (RTL) and English (LTR)."""
+        next_lang = "en" if self.current_language == "ar" else "ar"
+        self.set_language(next_lang)
+
+    def set_direction(self, direction: Qt.LayoutDirection) -> None:
+        """Set layout direction explicitly and synchronize language strings."""
+        target_lang = "ar" if direction == Qt.LayoutDirection.RightToLeft else "en"
+        lang_changed = target_lang != self.current_language
+        self.current_language = target_lang
+        self._apply_direction(direction)
+        self.retranslate_ui(target_lang)
+        if lang_changed:
+            self.language_changed.emit(target_lang)
+
+    def _apply_direction(self, direction: Qt.LayoutDirection) -> None:
+        self.current_direction = direction
+        self.setLayoutDirection(direction)
+        app = QApplication.instance()
+        if app is not None:
+            app.setLayoutDirection(direction)
+        self.direction_changed.emit(direction)
+
+    def retranslate_ui(self, lang: str) -> None:
+        """Update all MainWindow strings, tab titles, and mounted child tabs."""
+        normalized = "en" if str(lang).strip().lower().startswith("en") else "ar"
+        strings = _UI_STRINGS[normalized]
+
+        self.setWindowTitle(strings["window_title"])
+        self.app_title_label.setText(strings["app_title"])
+        self.app_subtitle_label.setText(strings["app_subtitle"])
+        self.wallet_badge_button.setText(
+            strings["wallet_btn"].format(count=len(self._owned_doc_ids))
+        )
+        self.wallet_badge_button.setToolTip(strings["wallet_tooltip"])
+        self.lang_toggle_button.setText(strings["lang_btn"])
+        self.lang_toggle_button.setToolTip(strings["lang_tooltip"])
+        self.status_label.setText(strings["status_ready"])
+        self.disclaimer_label.setText(DISCLAIMER_TEXT)
+
+        for key, (label_ar, label_en) in self._tab_labels.items():
+            widget = self._tab_widgets.get(key)
+            if widget is not None:
+                idx = self.tabs.indexOf(widget)
+                if idx != -1:
+                    self.tabs.setTabText(idx, label_ar if normalized == "ar" else label_en)
+                self._sync_child_language(widget, normalized)
+
+    def _sync_child_language(self, widget: QWidget, lang: str | None = None) -> None:
+        active_lang = lang or self.current_language
+        widget.setLayoutDirection(
+            Qt.LayoutDirection.RightToLeft
+            if active_lang == "ar"
+            else Qt.LayoutDirection.LeftToRight
+        )
+        retranslate = getattr(widget, "retranslate_ui", None)
+        if callable(retranslate):
+            retranslate(active_lang)
 
     # ------------------------------------------------------------------ #
-    # QThreadPool / QRunnable Asynchronous Task Runner                   #
+    # Cross-View State Slots
+    # ------------------------------------------------------------------ #
+    def update_wallet_count(self, owned_doc_ids: set[str] | list[str]) -> None:
+        """Update the top header wallet counter badge."""
+        self._owned_doc_ids = set(owned_doc_ids)
+        strings = _UI_STRINGS[self.current_language]
+        self.wallet_badge_button.setText(
+            strings["wallet_btn"].format(count=len(self._owned_doc_ids))
+        )
+
+    def on_wallet_changed(self, owned_doc_ids: set[str] | list[str]) -> None:
+        """Handle wallet updates from WalletPanel and broadcast to listeners."""
+        self.update_wallet_count(owned_doc_ids)
+        self.wallet_changed.emit(set(self._owned_doc_ids))
+
+    def on_procedure_selected(self, procedure: ProcedureDoc | str) -> None:
+        """Handle procedure selection from SearchView and switch to Prerequisites."""
+        self.procedure_selected.emit(procedure)
+        if isinstance(procedure, ProcedureDoc):
+            title = (
+                procedure.title_ar
+                if self.current_language == "ar"
+                else procedure.title_en
+            )
+        else:
+            title = str(procedure)
+        strings = _UI_STRINGS[self.current_language]
+        self.status_label.setText(strings["status_selected"].format(title=title))
+        self.show_prerequisites_tab()
+
+    # ------------------------------------------------------------------ #
+    # Asynchronous QThreadPool Task Runner
     # ------------------------------------------------------------------ #
     def run_async(
         self,
         fn: Callable[..., Any],
-        *args: Any,
-        task_name: str = "",
         on_result: Callable[[Any], None] | None = None,
         on_error: Callable[[str], None] | None = None,
         on_finished: Callable[[], None] | None = None,
-        on_progress: Callable[[int], None] | None = None,
-        inject_progress: bool = False,
-        **kwargs: Any,
-    ) -> AsyncTaskRunnable:
-        """Submit ``fn(*args, **kwargs)`` to ``QThreadPool`` with progress & completion signals."""
-        runnable = AsyncTaskRunnable(
-            fn,
-            *args,
-            inject_progress=inject_progress,
-            **kwargs,
-        )
-        self._active_runnables.add(runnable)
-        self._active_tasks += 1
+        label: str = "",
+    ) -> _WorkerSignals:
+        """Run ``fn`` on QThreadPool with safe UI-thread signal callbacks."""
+        worker = _AsyncWorker(fn)
+        signals = worker.signals
+        self._active_workers.add(signals)
 
-        self.progress_bar.setVisible(True)
-        if inject_progress:
-            self.progress_bar.setRange(0, 100)
-            self.progress_bar.setValue(0)
-        else:
-            # Indeterminate busy indicator until determinate progress values arrive
-            self.progress_bar.setRange(0, 0)
+        strings = _UI_STRINGS[self.current_language]
+        status_text = label or strings["status_running"]
+        self.status_label.setText(status_text)
+        self.progress_bar.setRange(0, 0)
+        self.progress_bar.show()
+        self.async_started.emit(status_text)
 
-        if task_name:
-            self.status_label.setText(task_name)
+        def _handle_progress(pct: int) -> None:
+            if 0 <= pct <= 100:
+                self.progress_bar.setRange(0, 100)
+                self.progress_bar.setValue(pct)
 
-        runnable.signals.progress.connect(self._handle_task_progress)
-        if on_progress is not None:
-            runnable.signals.progress.connect(on_progress)
-        if on_result is not None:
-            runnable.signals.result.connect(on_result)
-        if on_error is not None:
-            runnable.signals.error.connect(on_error)
-        else:
-            runnable.signals.error.connect(self._handle_default_task_error)
-        if on_finished is not None:
-            runnable.signals.finished.connect(on_finished)
+        def _handle_result(payload: Any) -> None:
+            if callable(on_result):
+                on_result(payload)
 
-        runnable.signals.finished.connect(
-            lambda r=runnable: self._handle_task_finished(r)
-        )
+        def _handle_error(err_msg: str) -> None:
+            self.async_error.emit(err_msg)
+            if callable(on_error):
+                on_error(err_msg)
 
-        self._thread_pool.start(runnable)
-        return runnable
+        def _handle_finished() -> None:
+            self._active_workers.discard(signals)
+            if not self._active_workers:
+                self.progress_bar.setRange(0, 100)
+                self.progress_bar.setValue(100)
+                self.progress_bar.hide()
+                self.status_label.setText(_UI_STRINGS[self.current_language]["status_ready"])
+            self.async_finished.emit(status_text)
+            if callable(on_finished):
+                on_finished()
 
-    @Slot(int)
-    def _handle_task_progress(self, value: int) -> None:
-        if self.progress_bar.maximum() == 0:
-            self.progress_bar.setRange(0, 100)
-        self.progress_bar.setValue(max(0, min(100, int(value))))
+        signals.progress.connect(_handle_progress)
+        signals.result.connect(_handle_result)
+        signals.error.connect(_handle_error)
+        signals.finished.connect(_handle_finished)
 
-    @Slot(str)
-    def _handle_default_task_error(self, message: str) -> None:
-        self.status_label.setText(f"Error: {message}")
-
-    def _handle_task_finished(self, runnable: AsyncTaskRunnable) -> None:
-        self._active_runnables.discard(runnable)
-        self._active_tasks = max(0, self._active_tasks - 1)
-        if self._active_tasks == 0:
-            self.progress_bar.setRange(0, 100)
-            self.progress_bar.setValue(100)
-            self.progress_bar.setVisible(False)
-            if self.layoutDirection() == Qt.LayoutDirection.RightToLeft:
-                self.status_label.setText("جاهز")
-            else:
-                self.status_label.setText("Ready")
-
-    def wait_for_tasks(self, timeout_ms: int = 5000) -> bool:
-        """Block until queued ``QThreadPool`` tasks complete (useful in tests/shutdown)."""
-        done = self._thread_pool.waitForDone(timeout_ms)
-        app = QApplication.instance()
-        if isinstance(app, QApplication):
-            app.processEvents()
-        return done
-
-    def closeEvent(self, event: QCloseEvent) -> None:
-        """Wait cleanly for any active background tasks before closing."""
-        self._thread_pool.waitForDone(3000)
-        super().closeEvent(event)
+        self._thread_pool.start(worker)
+        return signals

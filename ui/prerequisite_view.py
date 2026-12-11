@@ -1,549 +1,641 @@
-"""Prerequisite chain visualizer and procedure detail panel (GitHub Issue #16).
+"""Prerequisite chain visualizer and procedure detail workspace.
 
-Renders the recursive prerequisite dependency tree (``✅`` owned / ``❌`` missing),
-the D10 summary banner (missing document count, critical-path days, sequential
-days, and total EGP), cycle detection warnings, and complete procedure metadata
-(steps, fees, legal basis, ``last_verified`` badge, and clickable ``source_url``).
-
-Architectural boundary: contains zero graph traversal or IR/cost math logic;
-all chain resolution is delegated to
-``retrieval.prerequisite_resolver.resolve_prerequisite_chain``.
+Strictly UI-only: zero graph traversal or scoring logic. All dependency resolution
+is delegated to ``retrieval.prerequisite_resolver.resolve_prerequisite_chain`` and
+exports are delegated to ``ui.exporters``.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
-from urllib.parse import urlparse
+from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl, Signal, Slot
-from PySide6.QtGui import QDesktopServices, QFont
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QFileDialog,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
+    QPushButton,
     QScrollArea,
-    QSplitter,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from core.models import (
-    DocTaxonomyItem,
-    PrerequisiteChain,
-    PrerequisiteNode,
-    ProcedureDoc,
-)
+from core.models import DocTaxonomyItem, PrerequisiteChain, PrerequisiteNode, ProcedureDoc
 from retrieval.prerequisite_resolver import resolve_prerequisite_chain
+from ui.exporters import (
+    export_checklist_markdown,
+    export_checklist_pdf,
+    open_official_portal,
+)
 
-__all__ = ["PrerequisiteView", "DEFAULT_PORTAL_URL"]
+__all__ = ["PrerequisiteView"]
 
-DEFAULT_PORTAL_URL = "https://digital.gov.eg/"
+_PREREQ_STRINGS: dict[str, dict[str, str]] = {
+    "ar": {
+        "empty_title": "اختر إجراءً من نتائج البحث لعرض شجرة المتطلبات والتفاصيل",
+        "empty_subtitle": "انقر على أي بطاقة إجراء في تبويب «البحث الذكي» لتحليل المستندات الناقصة والخطوات والتكلفة.",
+        "kpi_missing": "المستندات الناقصة",
+        "kpi_parallel": "أيام المسار الحرج (متوازٍ)",
+        "kpi_sequential": "إجمالي الأيام المتتابعة",
+        "kpi_cost": "التكلفة التقديرية (ج.م)",
+        "cycle_warning": "تنبيه: تم اكتشاف تبعية دائرية في شجرة المستندات، وتم إيقاف التكرار تلقائياً.",
+        "tree_section": "شجرة المتطلبات والمستندات المسبقة",
+        "col_doc": "المستند المطلوب",
+        "col_status": "الحالة في المحفظة",
+        "col_issuer": "الجهة المُصدِرة / الإجراء",
+        "status_owned": "✅ متوفر في المحفظة",
+        "status_missing": "❌ ناقص (مطلوب استخراجه)",
+        "status_cycle": "⚠️ تبعية دائرية",
+        "issuer_manual": "يُستخرج مباشرة من الجهة المختصة",
+        "order_prefix": "الترتيب المقترح للتنفيذ: ",
+        "order_none": "جميع المستندات متوفرة — يمكنك البدء في الإجراء الأساسي مباشرة.",
+        "steps_section": "خطوات تنفيذ الإجراء",
+        "no_steps": "لا توجد خطوات تفصيلية مسجلة لهذا الإجراء.",
+        "meta_section": "الرسوم، المدة، والسند القانوني",
+        "fees_time_label": "الرسوم والمدة:",
+        "legal_label": "السند القانوني:",
+        "verified_label": "آخر تحقق: {date}",
+        "portal_btn": "فتح البوابة الرسمية",
+        "export_pdf_btn": "تصدير قائمة التحقق (PDF)",
+        "export_md_btn": "تصدير Markdown (.md)",
+        "save_pdf_title": "حفظ قائمة متطلبات الإجراء بصيغة PDF",
+        "save_md_title": "حفظ قائمة متطلبات الإجراء بصيغة Markdown",
+    },
+    "en": {
+        "empty_title": "Select a procedure from Search Results to inspect its prerequisite chain",
+        "empty_subtitle": "Click any procedure card in Smart Search to analyze missing documents, execution steps, and estimated costs.",
+        "kpi_missing": "Missing Documents",
+        "kpi_parallel": "Critical-Path Days (Parallel)",
+        "kpi_sequential": "Sequential Days",
+        "kpi_cost": "Total Estimated Cost (EGP)",
+        "cycle_warning": "Warning: A cyclic document dependency was detected and safely broken.",
+        "tree_section": "Prerequisite Document Dependency Tree",
+        "col_doc": "Required Document",
+        "col_status": "Wallet Status",
+        "col_issuer": "Issuing Authority / Procedure",
+        "status_owned": "✅ Owned in Wallet",
+        "status_missing": "❌ Missing (Must Obtain)",
+        "status_cycle": "⚠️ Cycle Detected",
+        "issuer_manual": "Obtain directly from issuing authority",
+        "order_prefix": "Recommended Execution Order: ",
+        "order_none": "All prerequisite documents are owned — proceed directly to the target procedure.",
+        "steps_section": "Procedure Execution Steps",
+        "no_steps": "No detailed steps recorded for this procedure.",
+        "meta_section": "Fees, Processing Time & Legal Basis",
+        "fees_time_label": "Fees & Time:",
+        "legal_label": "Legal Basis:",
+        "verified_label": "Last Verified: {date}",
+        "portal_btn": "Open Official Portal",
+        "export_pdf_btn": "Export PDF Checklist",
+        "export_md_btn": "Export Markdown (.md)",
+        "save_pdf_title": "Save Procedure Checklist as PDF",
+        "save_md_title": "Save Procedure Checklist as Markdown",
+    },
+}
 
 
-def _sanitize_portal_url(url: str) -> str:
-    """Return ``url`` if it is a valid http(s) URL, else fallback to Egypt Digital Portal."""
-    cleaned = (url or "").strip()
-    if not cleaned:
-        return DEFAULT_PORTAL_URL
-    parsed = urlparse(cleaned)
-    if parsed.scheme.lower() in {"http", "https"} and bool(parsed.netloc):
-        return cleaned
-    return DEFAULT_PORTAL_URL
+class _KpiCard(QFrame):
+    """Elevated metric card with a bold numeric value and single-language caption."""
 
+    def __init__(self, obj_name: str, accent_hex: str, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("kpi_card")
+        self.setProperty("kpi_id", obj_name)
+        self.setStyleSheet(
+            f"QFrame#kpi_card {{"
+            f"  background-color: #FFFFFF;"
+            f"  border: 1px solid #CBD5E1;"
+            f"  border-top: 4px solid {accent_hex};"
+            f"  border-radius: 10px;"
+            f"}}"
+        )
 
-def _ordered_sibling_nodes(nodes: list[PrerequisiteNode]) -> list[PrerequisiteNode]:
-    """Order sibling nodes prerequisites-first (leaf dependencies before deeper subtrees)."""
-    return sorted(
-        nodes,
-        key=lambda node: (
-            1 if node.children else 0,
-            0 if node.owned else 1,
-            node.doc_id,
-        ),
-    )
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setSpacing(4)
+
+        self.value_label = QLabel("0", self)
+        self.value_label.setObjectName(f"{obj_name}_value")
+        self.value_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.value_label.setStyleSheet(
+            f"font-size: 24px; font-weight: 800; color: {accent_hex}; background: transparent;"
+        )
+        layout.addWidget(self.value_label)
+
+        self.caption_label = QLabel(self)
+        self.caption_label.setObjectName(f"{obj_name}_caption")
+        self.caption_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.caption_label.setWordWrap(True)
+        self.caption_label.setStyleSheet(
+            "font-size: 12px; font-weight: 700; color: #475569; background: transparent;"
+        )
+        layout.addWidget(self.caption_label)
 
 
 class PrerequisiteView(QWidget):
-    """Visualizer for a procedure's prerequisite chain and official metadata."""
-
-    portal_opened = Signal(str)  # Emits the sanitized URL passed to QDesktopServices
+    """Displays the 4-card KPI grid, topological prerequisite tree, steps, and exports."""
 
     def __init__(
         self,
-        taxonomy: Mapping[str, DocTaxonomyItem] | None = None,
-        docs_by_id: Mapping[str, ProcedureDoc] | None = None,
+        docs_by_id: dict[str, ProcedureDoc] | list[ProcedureDoc] | None = None,
+        taxonomy: dict[str, DocTaxonomyItem] | list[DocTaxonomyItem] | None = None,
+        owned_doc_ids: set[str] | list[str] | None = None,
         *,
-        owned_doc_ids: Iterable[str] | None = None,
+        docs: dict[str, ProcedureDoc] | list[ProcedureDoc] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
-        self.setObjectName("prerequisiteView")
-        self.setFont(QFont("Cairo", 10))
+        self.setObjectName("PrerequisiteView")
 
-        self._taxonomy: dict[str, DocTaxonomyItem] = dict(taxonomy) if taxonomy else {}
-        self._docs_by_id: dict[str, ProcedureDoc] = dict(docs_by_id) if docs_by_id else {}
-        self._owned_doc_ids: set[str] = set(owned_doc_ids) if owned_doc_ids else set()
-        self._current_proc: ProcedureDoc | None = None
-        self._current_chain: PrerequisiteChain | None = None
-        self._active_portal_url: str = DEFAULT_PORTAL_URL
+        source_docs = docs_by_id if docs_by_id is not None else docs
+        if isinstance(source_docs, dict):
+            self.docs_by_id: dict[str, ProcedureDoc] = dict(source_docs)
+        elif isinstance(source_docs, list):
+            self.docs_by_id = {d.doc_id: d for d in source_docs}
+        else:
+            self.docs_by_id = {}
+
+        if isinstance(taxonomy, dict):
+            self.taxonomy: dict[str, DocTaxonomyItem] = dict(taxonomy)
+        elif isinstance(taxonomy, list):
+            self.taxonomy = {t.doc_id: t for t in taxonomy}
+        else:
+            self.taxonomy = {}
+
+        self.owned_doc_ids: set[str] = set(owned_doc_ids or ())
+        self._lang: str = "ar"
+        self.current_procedure: ProcedureDoc | None = None
+        self.current_chain: PrerequisiteChain | None = None
 
         self._build_ui()
-        self._render_empty_state()
+        self.retranslate_ui("ar")
 
     # ------------------------------------------------------------------ #
     # UI Construction
     # ------------------------------------------------------------------ #
     def _build_ui(self) -> None:
-        root_layout = QVBoxLayout(self)
-        root_layout.setContentsMargins(12, 12, 12, 12)
-        root_layout.setSpacing(10)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(6, 6, 6, 6)
+        outer.setSpacing(10)
 
-        # Header
-        self.header_label = QLabel(
-            "مخطط المتطلبات وتفاصيل الإجراء  |  Prerequisite Chain & Procedure Detail",
-            self,
-        )
-        self.header_label.setObjectName("prereqHeaderLabel")
-        header_font = QFont("Cairo", 12)
-        header_font.setBold(True)
-        self.header_label.setFont(header_font)
-        root_layout.addWidget(self.header_label)
+        scroll = QScrollArea(self)
+        scroll.setObjectName("prereq_scroll_area")
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
 
-        # D10 Totals Banner
-        self.summary_banner = QFrame(self)
-        self.summary_banner.setObjectName("prereqSummaryBanner")
-        self.summary_banner.setFrameShape(QFrame.Shape.StyledPanel)
-        banner_layout = QHBoxLayout(self.summary_banner)
-        banner_layout.setContentsMargins(10, 8, 10, 8)
-        banner_layout.setSpacing(12)
+        content = QWidget(scroll)
+        content.setObjectName("prereq_content")
+        root = QVBoxLayout(content)
+        root.setContentsMargins(2, 2, 2, 12)
+        root.setSpacing(12)
 
-        bold_font = QFont("Cairo", 10)
-        bold_font.setBold(True)
+        # 1. Header Card with Procedure Title, Verified Badge, Portal & Export Actions
+        header_card = QFrame(content)
+        header_card.setObjectName("detail_card")
+        header_layout = QHBoxLayout(header_card)
+        header_layout.setContentsMargins(18, 14, 18, 14)
+        header_layout.setSpacing(12)
 
-        self.missing_docs_label = QLabel(self.summary_banner)
-        self.missing_docs_label.setObjectName("missingDocsBannerLabel")
-        self.missing_docs_label.setFont(bold_font)
-        banner_layout.addWidget(self.missing_docs_label)
+        title_col = QVBoxLayout()
+        title_col.setSpacing(4)
 
-        self.critical_days_label = QLabel(self.summary_banner)
-        self.critical_days_label.setObjectName("criticalDaysBannerLabel")
-        self.critical_days_label.setFont(bold_font)
-        banner_layout.addWidget(self.critical_days_label)
-
-        self.sequential_days_label = QLabel(self.summary_banner)
-        self.sequential_days_label.setObjectName("sequentialDaysBannerLabel")
-        self.sequential_days_label.setFont(bold_font)
-        banner_layout.addWidget(self.sequential_days_label)
-
-        self.total_fee_label = QLabel(self.summary_banner)
-        self.total_fee_label.setObjectName("totalFeeBannerLabel")
-        self.total_fee_label.setFont(bold_font)
-        banner_layout.addWidget(self.total_fee_label)
-
-        root_layout.addWidget(self.summary_banner)
-
-        # Cycle / Chain Warning Banner
-        self.cycle_warning_label = QLabel(self)
-        self.cycle_warning_label.setObjectName("cycleWarningBannerLabel")
-        self.cycle_warning_label.setWordWrap(True)
-        self.cycle_warning_label.setFont(bold_font)
-        self.cycle_warning_label.setStyleSheet(
-            "QLabel { background-color: #FFF3CD; color: #664D03; "
-            "border: 1px solid #FFECB5; border-radius: 4px; padding: 6px 10px; }"
-        )
-        self.cycle_warning_label.setVisible(False)
-        root_layout.addWidget(self.cycle_warning_label)
-
-        # Main Split Area: Left = Prerequisite Tree, Right = Procedure Detail
-        splitter = QSplitter(Qt.Orientation.Horizontal, self)
-        splitter.setObjectName("prereqSplitter")
-
-        # Left Pane: Tree + Topological Execution Order
-        tree_container = QWidget(splitter)
-        tree_layout = QVBoxLayout(tree_container)
-        tree_layout.setContentsMargins(0, 0, 4, 0)
-        tree_layout.setSpacing(6)
-
-        self.tree_title_label = QLabel(
-            "شجرة المستندات المطلوبة (✅ متوفر  |  ❌ مفقود)  —  Required Documents Tree",
-            tree_container,
-        )
-        self.tree_title_label.setObjectName("prereqTreeTitleLabel")
-        self.tree_title_label.setFont(bold_font)
-        tree_layout.addWidget(self.tree_title_label)
-
-        self.tree_widget = QTreeWidget(tree_container)
-        self.tree_widget.setObjectName("prerequisiteTreeWidget")
-        self.tree_widget.setColumnCount(3)
-        self.tree_widget.setHeaderLabels(
-            [
-                "المستند  |  Document",
-                "الحالة  |  Status",
-                "جهة الإصدار  |  Produced By",
-            ]
-        )
-        self.tree_widget.setAlternatingRowColors(True)
-        self.tree_widget.setWordWrap(True)
-        tree_layout.addWidget(self.tree_widget, stretch=1)
-
-        self.ordered_procs_label = QLabel(tree_container)
-        self.ordered_procs_label.setObjectName("orderedProcsLabel")
-        self.ordered_procs_label.setWordWrap(True)
-        tree_layout.addWidget(self.ordered_procs_label)
-
-        splitter.addWidget(tree_container)
-
-        # Right Pane: Scrollable Procedure Details
-        detail_scroll = QScrollArea(splitter)
-        detail_scroll.setObjectName("procedureDetailScroll")
-        detail_scroll.setWidgetResizable(True)
-        detail_scroll.setFrameShape(QFrame.Shape.StyledPanel)
-
-        detail_widget = QWidget(detail_scroll)
-        detail_layout = QVBoxLayout(detail_widget)
-        detail_layout.setContentsMargins(10, 10, 10, 10)
-        detail_layout.setSpacing(8)
-
-        self.proc_title_label = QLabel(detail_widget)
-        self.proc_title_label.setObjectName("procTitleLabel")
-        title_font = QFont("Cairo", 11)
-        title_font.setBold(True)
-        self.proc_title_label.setFont(title_font)
+        self.proc_title_label = QLabel(header_card)
+        self.proc_title_label.setObjectName("prereq_proc_title")
         self.proc_title_label.setWordWrap(True)
-        detail_layout.addWidget(self.proc_title_label)
-
-        meta_row = QHBoxLayout()
-        meta_row.setSpacing(8)
-
-        self.authority_label = QLabel(detail_widget)
-        self.authority_label.setObjectName("procAuthorityLabel")
-        self.authority_label.setWordWrap(True)
-        meta_row.addWidget(self.authority_label, stretch=1)
-
-        self.last_verified_badge = QLabel(detail_widget)
-        self.last_verified_badge.setObjectName("lastVerifiedBadge")
-        self.last_verified_badge.setFont(bold_font)
-        self.last_verified_badge.setStyleSheet(
-            "QLabel { background-color: #E7F5FF; color: #1864AB; "
-            "border: 1px solid #A5D8FF; border-radius: 4px; padding: 3px 8px; }"
+        self.proc_title_label.setStyleSheet(
+            "font-size: 18px; font-weight: 700; color: #0B1F3A; background: transparent;"
         )
-        meta_row.addWidget(self.last_verified_badge)
-        detail_layout.addLayout(meta_row)
+        title_col.addWidget(self.proc_title_label)
 
-        self.source_url_label = QLabel(detail_widget)
-        self.source_url_label.setObjectName("sourceUrlLabel")
-        self.source_url_label.setTextFormat(Qt.TextFormat.RichText)
-        self.source_url_label.setTextInteractionFlags(
-            Qt.TextInteractionFlag.TextBrowserInteraction
+        self.proc_subtitle_label = QLabel(header_card)
+        self.proc_subtitle_label.setObjectName("prereq_proc_subtitle")
+        self.proc_subtitle_label.setWordWrap(True)
+        self.proc_subtitle_label.setStyleSheet(
+            "font-size: 13px; color: #475569; background: transparent;"
         )
-        self.source_url_label.setOpenExternalLinks(False)
-        self.source_url_label.setWordWrap(True)
-        self.source_url_label.linkActivated.connect(self._on_link_activated)
-        detail_layout.addWidget(self.source_url_label)
+        title_col.addWidget(self.proc_subtitle_label)
 
-        self.fees_label = QLabel(detail_widget)
-        self.fees_label.setObjectName("procFeesLabel")
-        self.fees_label.setWordWrap(True)
-        detail_layout.addWidget(self.fees_label)
+        meta_pills = QHBoxLayout()
+        meta_pills.setSpacing(8)
 
-        self.legal_basis_label = QLabel(detail_widget)
-        self.legal_basis_label.setObjectName("procLegalBasisLabel")
-        self.legal_basis_label.setWordWrap(True)
-        detail_layout.addWidget(self.legal_basis_label)
-
-        steps_header = QLabel(
-            "خطوات التنفيذ  |  Procedure Steps",
-            detail_widget,
+        self.authority_pill = QLabel(header_card)
+        self.authority_pill.setStyleSheet(
+            "background-color: #F1F5F9; color: #334155; border: 1px solid #CBD5E1; "
+            "border-radius: 6px; padding: 3px 9px; font-size: 12px; font-weight: 600;"
         )
-        steps_header.setObjectName("procStepsHeaderLabel")
-        steps_header.setFont(bold_font)
-        detail_layout.addWidget(steps_header)
+        meta_pills.addWidget(self.authority_pill)
 
-        self.steps_list = QListWidget(detail_widget)
-        self.steps_list.setObjectName("procStepsList")
-        self.steps_list.setAlternatingRowColors(True)
-        self.steps_list.setWordWrap(True)
-        detail_layout.addWidget(self.steps_list, stretch=1)
+        self.verified_pill = QLabel(header_card)
+        self.verified_pill.setStyleSheet(
+            "background-color: #ECFDF5; color: #065F46; border: 1px solid #A7F3D0; "
+            "border-radius: 6px; padding: 3px 9px; font-size: 12px; font-weight: 700;"
+        )
+        meta_pills.addWidget(self.verified_pill)
+        meta_pills.addStretch(1)
+        title_col.addLayout(meta_pills)
 
-        detail_scroll.setWidget(detail_widget)
-        splitter.addWidget(detail_scroll)
-        splitter.setSizes([520, 480])
+        header_layout.addLayout(title_col, stretch=1)
 
-        root_layout.addWidget(splitter, stretch=1)
+        # Action Buttons Column
+        actions_col = QVBoxLayout()
+        actions_col.setSpacing(8)
+
+        self.source_url_button = QPushButton(header_card)
+        self.source_url_button.setObjectName("link_btn")
+        self.source_url_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.source_url_button.setEnabled(False)
+        self.source_url_button.clicked.connect(self._on_open_portal)
+        actions_col.addWidget(self.source_url_button)
+
+        export_row = QHBoxLayout()
+        export_row.setSpacing(8)
+
+        self.export_pdf_button = QPushButton(header_card)
+        self.export_pdf_button.setObjectName("primary_btn")
+        self.export_pdf_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.export_pdf_button.setEnabled(False)
+        self.export_pdf_button.clicked.connect(self._on_export_pdf_clicked)
+        export_row.addWidget(self.export_pdf_button)
+
+        self.export_md_button = QPushButton(header_card)
+        self.export_md_button.setObjectName("secondary_btn")
+        self.export_md_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.export_md_button.setEnabled(False)
+        self.export_md_button.clicked.connect(self._on_export_md_clicked)
+        export_row.addWidget(self.export_md_button)
+
+        actions_col.addLayout(export_row)
+        header_layout.addLayout(actions_col)
+        root.addWidget(header_card)
+
+        # 2. 4-Card KPI Grid (Replaces cramped horizontal summary banner)
+        self.summary_banner = QWidget(content)
+        self.summary_banner.setObjectName("kpi_grid_container")
+        kpi_grid = QGridLayout(self.summary_banner)
+        kpi_grid.setContentsMargins(0, 0, 0, 0)
+        kpi_grid.setSpacing(10)
+
+        self.missing_kpi = _KpiCard("kpi_missing", "#B45309", self.summary_banner)
+        self.parallel_days_kpi = _KpiCard("kpi_parallel_days", "#0F766E", self.summary_banner)
+        self.sequential_days_kpi = _KpiCard(
+            "kpi_sequential_days", "#1D4ED8", self.summary_banner
+        )
+        self.cost_kpi = _KpiCard("kpi_cost", "#0B1F3A", self.summary_banner)
+
+        kpi_grid.addWidget(self.missing_kpi, 0, 0)
+        kpi_grid.addWidget(self.parallel_days_kpi, 0, 1)
+        kpi_grid.addWidget(self.sequential_days_kpi, 0, 2)
+        kpi_grid.addWidget(self.cost_kpi, 0, 3)
+        for col in range(4):
+            kpi_grid.setColumnStretch(col, 1)
+
+        root.addWidget(self.summary_banner)
+
+        # 3. Cycle Warning Banner
+        self.cycle_warning_banner = QFrame(content)
+        self.cycle_warning_banner.setObjectName("cycle_warning_banner")
+        warn_layout = QHBoxLayout(self.cycle_warning_banner)
+        warn_layout.setContentsMargins(14, 9, 14, 9)
+        self.cycle_warning_label = QLabel(self.cycle_warning_banner)
+        self.cycle_warning_label.setWordWrap(True)
+        self.cycle_warning_label.setStyleSheet(
+            "color: #991B1B; font-size: 13px; font-weight: 700; background: transparent;"
+        )
+        warn_layout.addWidget(self.cycle_warning_label)
+        self.cycle_warning_banner.hide()
+        root.addWidget(self.cycle_warning_banner)
+
+        # 4. Prerequisite Dependency Tree Card
+        tree_card = QFrame(content)
+        tree_card.setObjectName("detail_card")
+        tree_layout = QVBoxLayout(tree_card)
+        tree_layout.setContentsMargins(16, 14, 16, 14)
+        tree_layout.setSpacing(8)
+
+        self.tree_section_label = QLabel(tree_card)
+        self.tree_section_label.setStyleSheet(
+            "font-size: 15px; font-weight: 700; color: #0B1F3A; background: transparent;"
+        )
+        tree_layout.addWidget(self.tree_section_label)
+
+        self.execution_order_label = QLabel(tree_card)
+        self.execution_order_label.setObjectName("execution_order_label")
+        self.execution_order_label.setWordWrap(True)
+        self.execution_order_label.setStyleSheet(
+            "background-color: #F0FDFA; color: #0F766E; border: 1px solid #99F6E4; "
+            "border-radius: 6px; padding: 6px 10px; font-size: 12px; font-weight: 700;"
+        )
+        tree_layout.addWidget(self.execution_order_label)
+
+        self.prereq_tree = QTreeWidget(tree_card)
+        self.prereq_tree.setObjectName("prereq_tree")
+        self.prereq_tree.setColumnCount(3)
+        self.prereq_tree.setAlternatingRowColors(True)
+        self.prereq_tree.setMinimumHeight(210)
+        self.prereq_tree.setRootIsDecorated(True)
+
+        header = self.prereq_tree.header()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+
+        tree_layout.addWidget(self.prereq_tree)
+        root.addWidget(tree_card)
+
+        # 5. Procedure Steps & Legal/Fees Metadata Card
+        details_card = QFrame(content)
+        details_card.setObjectName("detail_card")
+        details_layout = QVBoxLayout(details_card)
+        details_layout.setContentsMargins(16, 14, 16, 14)
+        details_layout.setSpacing(8)
+
+        self.steps_section_label = QLabel(details_card)
+        self.steps_section_label.setStyleSheet(
+            "font-size: 15px; font-weight: 700; color: #0B1F3A; background: transparent;"
+        )
+        details_layout.addWidget(self.steps_section_label)
+
+        self.steps_body_label = QLabel(details_card)
+        self.steps_body_label.setObjectName("steps_body_label")
+        self.steps_body_label.setWordWrap(True)
+        self.steps_body_label.setStyleSheet(
+            "font-size: 13px; color: #1E293B; line-height: 1.5; background: transparent;"
+        )
+        details_layout.addWidget(self.steps_body_label)
+
+        divider = QFrame(details_card)
+        divider.setFrameShape(QFrame.Shape.HLine)
+        divider.setStyleSheet("color: #E2E8F0;")
+        details_layout.addWidget(divider)
+
+        self.meta_section_label = QLabel(details_card)
+        self.meta_section_label.setStyleSheet(
+            "font-size: 15px; font-weight: 700; color: #0B1F3A; background: transparent;"
+        )
+        details_layout.addWidget(self.meta_section_label)
+
+        self.fees_time_detail_label = QLabel(details_card)
+        self.fees_time_detail_label.setWordWrap(True)
+        self.fees_time_detail_label.setStyleSheet(
+            "font-size: 13px; color: #334155; background: transparent;"
+        )
+        details_layout.addWidget(self.fees_time_detail_label)
+
+        self.legal_basis_detail_label = QLabel(details_card)
+        self.legal_basis_detail_label.setWordWrap(True)
+        self.legal_basis_detail_label.setStyleSheet(
+            "font-size: 13px; color: #334155; background: transparent;"
+        )
+        details_layout.addWidget(self.legal_basis_detail_label)
+
+        root.addWidget(details_card)
+        root.addStretch(1)
+
+        scroll.setWidget(content)
+        outer.addWidget(scroll)
 
     # ------------------------------------------------------------------ #
-    # Public State Accessors & Mutators
+    # Bilingual Retranslation
     # ------------------------------------------------------------------ #
-    @property
-    def current_procedure(self) -> ProcedureDoc | None:
-        """Return the currently loaded target procedure, if any."""
-        return self._current_proc
+    def retranslate_ui(self, lang: str) -> None:
+        """Update all KPI captions, tree headers, labels, and buttons in ``lang``."""
+        self._lang = "en" if str(lang).lower().startswith("en") else "ar"
+        strings = _PREREQ_STRINGS[self._lang]
 
-    @property
-    def current_chain(self) -> PrerequisiteChain | None:
-        """Return the most recently resolved ``PrerequisiteChain``, if any."""
-        return self._current_chain
+        self.missing_kpi.caption_label.setText(strings["kpi_missing"])
+        self.parallel_days_kpi.caption_label.setText(strings["kpi_parallel"])
+        self.sequential_days_kpi.caption_label.setText(strings["kpi_sequential"])
+        self.cost_kpi.caption_label.setText(strings["kpi_cost"])
 
-    def owned_doc_ids(self) -> set[str]:
-        """Return a defensive copy of currently known owned document IDs."""
-        return set(self._owned_doc_ids)
+        self.tree_section_label.setText(strings["tree_section"])
+        self.prereq_tree.setHeaderLabels(
+            [strings["col_doc"], strings["col_status"], strings["col_issuer"]]
+        )
+        self.steps_section_label.setText(strings["steps_section"])
+        self.meta_section_label.setText(strings["meta_section"])
+        self.source_url_button.setText(strings["portal_btn"])
+        self.export_pdf_button.setText(strings["export_pdf_btn"])
+        self.export_md_button.setText(strings["export_md_btn"])
 
-    def set_context(
-        self,
-        taxonomy: Mapping[str, DocTaxonomyItem],
-        docs_by_id: Mapping[str, ProcedureDoc],
-        *,
-        owned_doc_ids: Iterable[str] | None = None,
-    ) -> None:
-        """Update taxonomy and procedure lookup maps, refreshing if a procedure is loaded."""
-        self._taxonomy = dict(taxonomy)
-        self._docs_by_id = dict(docs_by_id)
-        if owned_doc_ids is not None:
-            self._owned_doc_ids = set(owned_doc_ids)
-        if self._current_proc is not None:
-            self.refresh()
+        self._render_current()
 
-    def set_procedure(
-        self,
-        procedure: ProcedureDoc | str,
-        *,
-        owned_doc_ids: Iterable[str] | None = None,
-        taxonomy: Mapping[str, DocTaxonomyItem] | None = None,
-        docs_by_id: Mapping[str, ProcedureDoc] | None = None,
-    ) -> PrerequisiteChain | None:
-        """Load a target procedure, resolve its prerequisite chain, and render all panes."""
-        if taxonomy is not None:
-            self._taxonomy = dict(taxonomy)
-        if docs_by_id is not None:
-            self._docs_by_id = dict(docs_by_id)
-        if owned_doc_ids is not None:
-            self._owned_doc_ids = set(owned_doc_ids)
+    # ------------------------------------------------------------------ #
+    # Data Binding & Chain Resolution
+    # ------------------------------------------------------------------ #
+    def set_owned_doc_ids(self, owned_doc_ids: set[str] | list[str]) -> None:
+        """Update wallet document IDs and refresh the active prerequisite chain."""
+        self.owned_doc_ids = set(owned_doc_ids)
+        self.refresh()
 
-        if isinstance(procedure, str):
-            resolved_proc = self._docs_by_id.get(procedure)
-            if resolved_proc is None:
-                self._current_proc = None
-                self._current_chain = None
-                self._render_empty_state()
-                return None
-            self._current_proc = resolved_proc
+    def set_procedure(self, procedure: ProcedureDoc | str) -> None:
+        """Load ``procedure`` (or resolve by ``doc_id``) and compute its chain."""
+        if isinstance(procedure, ProcedureDoc):
+            self.current_procedure = procedure
+            self.docs_by_id.setdefault(procedure.doc_id, procedure)
         else:
-            self._current_proc = procedure
-            self._docs_by_id.setdefault(procedure.doc_id, procedure)
+            self.current_procedure = self.docs_by_id.get(str(procedure))
+        self.refresh()
 
-        return self.refresh()
+    def refresh(self) -> None:
+        """Re-resolve prerequisite chain via ``retrieval.prerequisite_resolver``."""
+        if self.current_procedure is None:
+            self.current_chain = None
+        else:
+            self.current_chain = resolve_prerequisite_chain(
+                self.current_procedure,
+                self.docs_by_id,
+                self.taxonomy,
+                self.owned_doc_ids,
+            )
+        self._render_current()
 
-    # Convenient alias matching test/caller vocabulary
-    load_procedure = set_procedure
+    def _render_current(self) -> None:
+        strings = _PREREQ_STRINGS[self._lang]
+        proc = self.current_procedure
+        chain = self.current_chain
 
-    @Slot(object)
-    def on_wallet_changed(self, owned_doc_ids: Iterable[str]) -> None:
-        """Slot connected to ``WalletPanel.wallet_changed`` to refresh tree & totals."""
-        self._owned_doc_ids = set(owned_doc_ids)
-        if self._current_proc is not None:
-            self.refresh()
+        if proc is None or chain is None:
+            self.proc_title_label.setText(strings["empty_title"])
+            self.proc_subtitle_label.setText(strings["empty_subtitle"])
+            self.authority_pill.hide()
+            self.verified_pill.hide()
+            self.source_url_button.setEnabled(False)
+            self.export_pdf_button.setEnabled(False)
+            self.export_md_button.setEnabled(False)
+            self.missing_kpi.value_label.setText("0")
+            self.parallel_days_kpi.value_label.setText("0")
+            self.sequential_days_kpi.value_label.setText("0")
+            self.cost_kpi.value_label.setText("0")
+            self.cycle_warning_banner.hide()
+            self.prereq_tree.clear()
+            self.execution_order_label.setText(strings["order_none"])
+            self.steps_body_label.setText(strings["no_steps"])
+            self.fees_time_detail_label.setText("")
+            self.legal_basis_detail_label.setText("")
+            return
 
-    def refresh(self) -> PrerequisiteChain | None:
-        """Re-run ``resolve_prerequisite_chain`` for the active procedure and update UI."""
-        if self._current_proc is None:
-            self._current_chain = None
-            self._render_empty_state()
-            return None
+        # Header & Metadata
+        if self._lang == "ar":
+            self.proc_title_label.setText(proc.title_ar)
+            self.proc_subtitle_label.setText(proc.title_en)
+        else:
+            self.proc_title_label.setText(proc.title_en)
+            self.proc_subtitle_label.setText(proc.title_ar)
 
-        chain = resolve_prerequisite_chain(
-            self._current_proc,
-            set(self._owned_doc_ids),
-            self._taxonomy,
-            self._docs_by_id,
-        )
-        self._current_chain = chain
-        self._render_chain_and_details(self._current_proc, chain)
-        return chain
+        self.authority_pill.setText(proc.authority)
+        self.authority_pill.show()
 
-    def open_source_url(self) -> bool:
-        """Open the active procedure's sanitized ``source_url`` via ``QDesktopServices``."""
-        target_url = self._active_portal_url
-        self.portal_opened.emit(target_url)
-        return QDesktopServices.openUrl(QUrl(target_url))
+        if proc.last_verified:
+            self.verified_pill.setText(
+                strings["verified_label"].format(date=proc.last_verified)
+            )
+            self.verified_pill.show()
+        else:
+            self.verified_pill.hide()
 
-    # ------------------------------------------------------------------ #
-    # Rendering Helpers
-    # ------------------------------------------------------------------ #
-    def _render_empty_state(self) -> None:
-        self._update_banner_totals(
-            missing_docs=0,
-            critical_days=0,
-            sequential_days=0,
-            total_fee=0.0,
-        )
-        self.cycle_warning_label.clear()
-        self.cycle_warning_label.setVisible(False)
-        self.tree_widget.clear()
-        self.ordered_procs_label.setText(
-            "ترتيب التنفيذ: —  |  Execution Order: —"
-        )
-        self.proc_title_label.setText(
-            "اختر إجراءً لعرض سلسلة المتطلبات والتفاصيل  |  "
-            "Select a procedure to view its prerequisite chain and details"
-        )
-        self.authority_label.setText("الجهة المختصة / Authority: —")
-        self.last_verified_badge.setText("آخر تحقق / Last Verified: —")
-        self._active_portal_url = DEFAULT_PORTAL_URL
-        self.source_url_label.setText(
-            f'البوابة الرسمية / Official Portal: <a href="{DEFAULT_PORTAL_URL}">{DEFAULT_PORTAL_URL}</a>'
-        )
-        self.fees_label.setText("الرسوم والمدة / Fees & Time: —")
-        self.legal_basis_label.setText("السند القانوني / Legal Basis: —")
-        self.steps_list.clear()
+        self.source_url_button.setEnabled(True)
+        self.export_pdf_button.setEnabled(True)
+        self.export_md_button.setEnabled(True)
 
-    def _render_chain_and_details(
-        self,
-        proc: ProcedureDoc,
-        chain: PrerequisiteChain,
-    ) -> None:
-        # 1. Summary banner (D10 totals)
-        self._update_banner_totals(
-            missing_docs=chain.total_missing_docs,
-            critical_days=chain.total_estimated_days,
-            sequential_days=chain.total_sequential_days,
-            total_fee=chain.total_estimated_fee_egp,
-        )
+        # 4-Card KPI Grid (D10 values)
+        self.missing_kpi.value_label.setText(str(chain.total_missing_docs))
+        self.parallel_days_kpi.value_label.setText(str(chain.total_estimated_days))
+        self.sequential_days_kpi.value_label.setText(str(chain.total_sequential_days))
+        self.cost_kpi.value_label.setText(f"{chain.total_estimated_fee_egp:.0f}")
 
-        # 2. Cycle / warning alert
+        # Cycle Warning Banner
         if chain.cycle_detected or chain.warnings:
-            warning_parts: list[str] = []
-            if chain.cycle_detected:
-                warning_parts.append(
-                    "⚠️ تحذير: تم اكتشاف حلقة اعتمادية في سلسلة المستندات / "
-                    "Warning: Dependency cycle detected in prerequisite graph."
-                )
-            warning_parts.extend(chain.warnings)
-            self.cycle_warning_label.setText("\n".join(warning_parts))
-            self.cycle_warning_label.setVisible(True)
+            extra = " — ".join(chain.warnings) if chain.warnings else ""
+            msg = strings["cycle_warning"] + (f" ({extra})" if extra else "")
+            self.cycle_warning_label.setText(msg)
+            self.cycle_warning_banner.show()
         else:
-            self.cycle_warning_label.clear()
-            self.cycle_warning_label.setVisible(False)
+            self.cycle_warning_banner.hide()
 
-        # 3. Prerequisite tree
-        self.tree_widget.clear()
-        for node in _ordered_sibling_nodes(chain.tree):
-            top_item = self._build_tree_item(node)
-            self.tree_widget.addTopLevelItem(top_item)
-        self.tree_widget.expandAll()
-        for col in range(self.tree_widget.columnCount()):
-            self.tree_widget.resizeColumnToContents(col)
-
-        # 4. Topological execution order (ordered_proc_ids)
+        # Topological Execution Order Strip
         if chain.ordered_proc_ids:
-            ordered_labels: list[str] = []
-            for step_num, proc_id in enumerate(chain.ordered_proc_ids, start=1):
-                step_proc = self._docs_by_id.get(proc_id)
-                if step_proc is not None:
-                    ordered_labels.append(
-                        f"{step_num}. {step_proc.title_ar} ({step_proc.title_en})"
-                    )
+            ordered_titles: list[str] = []
+            for idx, pid in enumerate(chain.ordered_proc_ids, start=1):
+                p_doc = self.docs_by_id.get(pid)
+                if p_doc is not None:
+                    p_title = p_doc.title_ar if self._lang == "ar" else p_doc.title_en
                 else:
-                    ordered_labels.append(f"{step_num}. {proc_id}")
-            self.ordered_procs_label.setText(
-                "ترتيب التنفيذ المقترح / Topological Execution Plan:\n"
-                + "  ←  ".join(ordered_labels)
+                    p_title = pid
+                ordered_titles.append(f"{idx}. {p_title}")
+            self.execution_order_label.setText(
+                strings["order_prefix"] + "  →  ".join(ordered_titles)
             )
         else:
-            self.ordered_procs_label.setText(
-                "ترتيب التنفيذ المقترح / Topological Execution Plan: لا توجد إجراءات مسبقة / Ready to apply"
-            )
+            self.execution_order_label.setText(strings["order_none"])
 
-        # 5. Procedure detail metadata
-        self.proc_title_label.setText(f"{proc.title_ar}  —  {proc.title_en}")
-        self.authority_label.setText(
-            f"الجهة المختصة / Authority: {proc.authority}  |  القناة / Channel: {proc.channel}"
+        # Populate Prerequisite Tree
+        self.prereq_tree.clear()
+        for node in chain.tree:
+            item = self._build_tree_item(node)
+            self.prereq_tree.addTopLevelItem(item)
+        self.prereq_tree.expandAll()
+
+        # Numbered Steps
+        if proc.steps:
+            lines = [f"{i}. {step}" for i, step in enumerate(proc.steps, start=1)]
+            self.steps_body_label.setText("\n".join(lines))
+        else:
+            self.steps_body_label.setText(strings["no_steps"])
+
+        # Fees & Time + Legal Basis
+        fees_text = proc.fees_and_time or f"{proc.fee_egp:.0f} EGP / {proc.processing_days} d"
+        self.fees_time_detail_label.setText(f"{strings['fees_time_label']} {fees_text}")
+        self.legal_basis_detail_label.setText(
+            f"{strings['legal_label']} {proc.legal_basis or '—'}"
         )
-
-        verified_text = proc.last_verified.strip() or "غير محدد / N/A"
-        self.last_verified_badge.setText(
-            f"آخر تحقق / Last Verified: {verified_text}"
-        )
-
-        safe_url = _sanitize_portal_url(proc.source_url)
-        self._active_portal_url = safe_url
-        self.source_url_label.setText(
-            f'المصدر الرسمي / Official Source: <a href="{safe_url}">{safe_url}</a>'
-        )
-
-        fee_summary = (
-            f"الرسوم الأساسية / Base Fee: {proc.fee_egp:.2f} EGP  |  "
-            f"مدة الإجراء / Processing: {proc.processing_days} يوم (days)"
-        )
-        if proc.fees_and_time.strip():
-            fee_summary += f"\n{proc.fees_and_time.strip()}"
-        self.fees_label.setText(fee_summary)
-
-        legal_text = proc.legal_basis.strip() or "غير مذكور / Not specified"
-        self.legal_basis_label.setText(
-            f"السند القانوني / Legal Basis: {legal_text}"
-        )
-
-        self.steps_list.clear()
-        for idx, step_text in enumerate(proc.steps, start=1):
-            item = QListWidgetItem(f"{idx}. {step_text}")
-            self.steps_list.addItem(item)
 
     def _build_tree_item(self, node: PrerequisiteNode) -> QTreeWidgetItem:
-        icon = "✅" if node.owned else "❌"
-        cycle_tag = " ⚠️ [CYCLE]" if node.cycle_detected else ""
-        doc_label = f"{icon} {node.name_ar} — {node.name_en}{cycle_tag}"
+        strings = _PREREQ_STRINGS[self._lang]
+        doc_name = node.name_ar if self._lang == "ar" else node.name_en
+        if not doc_name:
+            doc_name = node.doc_id
 
-        status_label = (
-            "✅ متوفر في المحفظة / Owned"
-            if node.owned
-            else "❌ مفقود / Missing"
-        )
+        if node.cycle_detected:
+            status_text = strings["status_cycle"]
+        elif node.owned:
+            status_text = strings["status_owned"]
+        else:
+            status_text = strings["status_missing"]
 
         if node.produced_by_proc_id:
-            producer = self._docs_by_id.get(node.produced_by_proc_id)
+            producer = self.docs_by_id.get(node.produced_by_proc_id)
             if producer is not None:
-                producer_label = f"{producer.title_ar} ({producer.doc_id})"
+                p_title = producer.title_ar if self._lang == "ar" else producer.title_en
+                issuer_text = f"{producer.authority} ({p_title})"
             else:
-                producer_label = node.produced_by_proc_id
+                issuer_text = node.produced_by_proc_id
         else:
-            producer_label = "يُستخرج يدوياً / Obtain manually"
+            issuer_text = strings["issuer_manual"]
 
-        tree_item = QTreeWidgetItem([doc_label, status_label, producer_label])
-        tree_item.setData(0, Qt.ItemDataRole.UserRole, node.doc_id)
-        tree_item.setData(0, Qt.ItemDataRole.UserRole + 1, node.owned)
-
-        for child in _ordered_sibling_nodes(node.children):
+        tree_item = QTreeWidgetItem([doc_name, status_text, issuer_text])
+        for child in node.children:
             tree_item.addChild(self._build_tree_item(child))
-
         return tree_item
 
-    def _update_banner_totals(
-        self,
-        *,
-        missing_docs: int,
-        critical_days: int,
-        sequential_days: int,
-        total_fee: float,
-    ) -> None:
-        self.missing_docs_label.setText(
-            f"المستندات الناقصة: {missing_docs}  |  Missing Docs: {missing_docs}"
-        )
-        self.critical_days_label.setText(
-            f"المدة الحرجة (توازي): {critical_days} يوم  |  Critical-Path Days: {critical_days}"
-        )
-        self.sequential_days_label.setText(
-            f"المدة التتابعية: {sequential_days} يوم  |  Sequential Days: {sequential_days}"
-        )
-        self.total_fee_label.setText(
-            f"إجمالي الرسوم: {total_fee:.2f} ج.م  |  Total Cost: {total_fee:.2f} EGP"
+    # ------------------------------------------------------------------ #
+    # Portal & Exporter Actions
+    # ------------------------------------------------------------------ #
+    def _on_open_portal(self) -> bool:
+        url = self.current_procedure.source_url if self.current_procedure else ""
+        return open_official_portal(url)
+
+    def export_to_pdf(self, target_path: Path | str | None = None) -> Path | None:
+        """Export the active procedure checklist to PDF via ``ui.exporters``."""
+        if self.current_procedure is None or self.current_chain is None:
+            return None
+        if target_path is None:
+            default_name = f"{self.current_procedure.doc_id}_checklist.pdf"
+            selected, _ = QFileDialog.getSaveFileName(
+                self,
+                _PREREQ_STRINGS[self._lang]["save_pdf_title"],
+                default_name,
+                "PDF Files (*.pdf)",
+            )
+            if not selected:
+                return None
+            target_path = selected
+        return export_checklist_pdf(
+            self.current_procedure,
+            self.current_chain,
+            self.taxonomy,
+            Path(target_path),
         )
 
-    def _on_link_activated(self, link: str) -> None:
-        safe_url = _sanitize_portal_url(link)
-        self._active_portal_url = safe_url
-        self.portal_opened.emit(safe_url)
-        QDesktopServices.openUrl(QUrl(safe_url))
+    def export_to_markdown(self, target_path: Path | str | None = None) -> Path | None:
+        """Export the active procedure checklist to Markdown via ``ui.exporters``."""
+        if self.current_procedure is None or self.current_chain is None:
+            return None
+        if target_path is None:
+            default_name = f"{self.current_procedure.doc_id}_checklist.md"
+            selected, _ = QFileDialog.getSaveFileName(
+                self,
+                _PREREQ_STRINGS[self._lang]["save_md_title"],
+                default_name,
+                "Markdown Files (*.md)",
+            )
+            if not selected:
+                return None
+            target_path = selected
+        return export_checklist_markdown(
+            self.current_procedure,
+            self.current_chain,
+            self.taxonomy,
+            Path(target_path),
+        )
+
+    def _on_export_pdf_clicked(self) -> None:
+        self.export_to_pdf()
+
+    def _on_export_md_clicked(self) -> None:
+        self.export_to_markdown()
