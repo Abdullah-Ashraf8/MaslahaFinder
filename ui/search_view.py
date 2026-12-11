@@ -1,36 +1,32 @@
-"""Search workspace panel for MaslahaFinder (GitHub Issue #14).
+"""Search workspace widget for MaslahaFinder (Issue #14).
 
-Provides:
-* Bilingual (Arabic / English / Franco-Arabic) search bar with ``PrefixTrie``
-  autocomplete (``build_trie``) and typo suggestions (``suggest_correction``).
-* Model selector (BM25, Slides-Exact TF-IDF Cosine, Boolean), stemmer toggle,
-  and wallet readiness blending slider (beta).
-* Live metadata filter bar (Authority, Channel, Max Processing Days) routed
-  exclusively through ``retrieval.engine.filter_results``.
-* Scrollable ranked procedure cards with readiness progress bars, cost/days
-  badges, normalization-aware highlighted snippets (``highlight_spans``),
-  and ``👍`` / ``👎`` Rocchio relevance feedback buttons.
-* Non-blocking ``QThreadPool`` execution for both search (``run_query``) and
-  Rocchio refinement (``refine_with_feedback``).
-
-Architectural boundary: contains zero IR math, normalization, stemming,
-scoring, or filtering logic.
+Strict UI boundary: this module performs zero IR math, normalization, stemming,
+scoring, or filtering logic. All retrieval operations delegate strictly to
+``retrieval.engine`` and ``core.preprocessing``.
 """
 
 from __future__ import annotations
 
 import html
-import time
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from typing import Any, Literal
 
-from PySide6.QtCore import Qt, QStringListModel, QThreadPool, Signal, Slot
-from PySide6.QtGui import QFont
+from PySide6.QtCore import (
+    QCoreApplication,
+    QDeadlineTimer,
+    QObject,
+    QRunnable,
+    QStringListModel,
+    Qt,
+    QThreadPool,
+    Signal,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
     QCompleter,
+    QDoubleSpinBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -39,12 +35,12 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
-    QSlider,
     QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
+import core.preprocessing as _preprocessing
 from core.models import (
     DocTaxonomyItem,
     InvertedIndexProtocol,
@@ -59,954 +55,959 @@ from retrieval.engine import (
     refine_with_feedback,
     run_query,
 )
-from ui.main_window import AsyncTaskRunnable, load_cairo_font
 
-try:
-    from core.preprocessing import PrefixTrie, build_trie, suggest_correction
-except ImportError:  # pragma: no cover - supports split Issue #5 module layout
-    try:
-        from core.autocomplete import PrefixTrie, build_trie, suggest_correction
-    except ImportError:  # pragma: no cover - defensive fallback
-        PrefixTrie = None  # type: ignore[assignment,misc]
-        build_trie = None  # type: ignore[assignment]
-        suggest_correction = None  # type: ignore[assignment]
-
-__all__ = [
-    "ResultCardWidget",
-    "SearchView",
-]
-
-ModelName = Literal["bm25", "tfidf", "boolean"]
+_build_trie = getattr(_preprocessing, "build_trie", None)
+_suggest_correction = getattr(_preprocessing, "suggest_correction", None)
 
 
-def _render_highlighted_html(text: str, terms: list[str]) -> str:
-    """Paint ``highlight_spans(text, terms)`` onto HTML-escaped ``text``."""
+def _render_highlighted_html(text: str, spans: list[tuple[int, int]]) -> str:
+    """Safely render ``text`` with ``spans`` wrapped in highlight markup."""
     if not text:
         return ""
-    spans = highlight_spans(text, terms)
-    if not spans:
-        return html.escape(text)
+    length = len(text)
+    valid = sorted(
+        (max(0, min(start, length)), max(0, min(end, length)))
+        for start, end in spans
+        if start < end
+    )
+    merged: list[tuple[int, int]] = []
+    for start, end in valid:
+        if merged and start <= merged[-1][1]:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], end))
+        else:
+            merged.append((start, end))
 
     parts: list[str] = []
     cursor = 0
-    for start, end in spans:
-        if start < cursor or start >= end or end > len(text):
-            continue
+    for start, end in merged:
         if start > cursor:
             parts.append(html.escape(text[cursor:start]))
         parts.append(
-            '<span style="background-color: #FEF08A; color: #102A43; font-weight: bold;">'
-            f"{html.escape(text[start:end])}"
-            "</span>"
+            '<span style="background-color: #FEF08A; color: #1E293B; '
+            'font-weight: 700; padding: 0 2px; border-radius: 2px;">'
+            f"{html.escape(text[start:end])}</span>"
         )
         cursor = end
-
-    if cursor < len(text):
+    if cursor < length:
         parts.append(html.escape(text[cursor:]))
     return "".join(parts)
 
 
-class ResultCardWidget(QFrame):
-    """Single ranked procedure card displaying readiness, badges, snippet, and actions."""
+class _WorkerSignals(QObject):
+    """Qt signals emitted by background search and Rocchio QRunnables."""
 
-    view_prerequisites_requested = Signal(str)
-    inspect_xray_requested = Signal(object)
-    feedback_toggled = Signal(str, str)  # (doc_id, "relevant" | "non_relevant" | "none")
+    search_finished = Signal(int, str, object)
+    rocchio_finished = Signal(int, str, object, object)
+    failed = Signal(int, str)
+
+
+class _SearchWorker(QRunnable):
+    """Background worker calling ``retrieval.engine.run_query``."""
+
+    def __init__(
+        self,
+        request_id: int,
+        query: str,
+        index: InvertedIndexProtocol,
+        docs_by_id: dict[str, ProcedureDoc],
+        *,
+        model: Literal["boolean", "tfidf", "bm25"],
+        owned_doc_ids: set[str],
+        beta: float,
+        use_stemmer: bool,
+        limit: int,
+        signals: _WorkerSignals,
+    ) -> None:
+        super().__init__()
+        self.setAutoDelete(True)
+        self._request_id = request_id
+        self._query = query
+        self._index = index
+        self._docs_by_id = docs_by_id
+        self._model = model
+        self._owned_doc_ids = set(owned_doc_ids)
+        self._beta = beta
+        self._use_stemmer = use_stemmer
+        self._limit = limit
+        self._signals = signals
+
+    def run(self) -> None:
+        try:
+            results = run_query(
+                self._query,
+                self._index,
+                self._docs_by_id,
+                model=self._model,
+                owned_doc_ids=self._owned_doc_ids,
+                beta=self._beta,
+                filters=None,
+                use_stemmer=self._use_stemmer,
+                limit=self._limit,
+            )
+        except Exception as exc:
+            self._signals.failed.emit(self._request_id, f"{type(exc).__name__}: {exc}")
+            return
+        self._signals.search_finished.emit(self._request_id, self._query, results)
+
+
+class _RocchioWorker(QRunnable):
+    """Background worker calling ``retrieval.engine.refine_with_feedback``."""
+
+    def __init__(
+        self,
+        request_id: int,
+        query: str,
+        index: InvertedIndexProtocol,
+        docs_by_id: dict[str, ProcedureDoc],
+        relevant_doc_ids: list[str],
+        non_relevant_doc_ids: list[str],
+        *,
+        use_stemmer: bool,
+        limit: int,
+        signals: _WorkerSignals,
+    ) -> None:
+        super().__init__()
+        self.setAutoDelete(True)
+        self._request_id = request_id
+        self._query = query
+        self._index = index
+        self._docs_by_id = docs_by_id
+        self._relevant_doc_ids = list(relevant_doc_ids)
+        self._non_relevant_doc_ids = list(non_relevant_doc_ids)
+        self._use_stemmer = use_stemmer
+        self._limit = limit
+        self._signals = signals
+
+    def run(self) -> None:
+        try:
+            results, deltas = refine_with_feedback(
+                self._query,
+                self._index,
+                self._docs_by_id,
+                self._relevant_doc_ids,
+                self._non_relevant_doc_ids,
+                use_stemmer=self._use_stemmer,
+                limit=self._limit,
+            )
+        except Exception as exc:
+            self._signals.failed.emit(self._request_id, f"{type(exc).__name__}: {exc}")
+            return
+        self._signals.rocchio_finished.emit(
+            self._request_id, self._query, results, deltas
+        )
+
+
+class ProcedureCard(QFrame):
+    """Ranked result card displaying readiness bar, badges, snippet, and feedback."""
+
+    feedback_toggled = Signal(str, object)  # (doc_id, True | False | None)
+    prerequisites_clicked = Signal(object)  # ProcedureDoc
 
     def __init__(
         self,
         result: SearchResult,
         *,
-        rank: int,
-        highlight_terms: list[str],
-        feedback_state: str = "none",
+        feedback_state: bool | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.result = result
         self.doc_id = result.doc.doc_id
-        self._feedback_state = feedback_state
-
-        self.setObjectName(f"resultCard_{self.doc_id}")
+        self.setObjectName("procedureCard")
         self.setFrameShape(QFrame.Shape.StyledPanel)
         self.setStyleSheet(
-            "QFrame { background-color: #FFFFFF; border: 1px solid #CBD5E1; "
-            "border-radius: 8px; }"
+            "QFrame#procedureCard {"
+            "  background-color: #FFFFFF;"
+            "  border: 1px solid #CBD5E1;"
+            "  border-radius: 8px;"
+            "  padding: 10px;"
+            "}"
         )
-        self._build_ui(rank=rank, highlight_terms=highlight_terms)
 
-    def _build_ui(self, *, rank: int, highlight_terms: list[str]) -> None:
-        doc = self.result.doc
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 12, 14, 12)
-        layout.setSpacing(6)
+        root = QVBoxLayout(self)
+        root.setContentsMargins(12, 10, 12, 10)
+        root.setSpacing(6)
 
-        # Row 1: Rank + Title + Score badge
-        top_row = QHBoxLayout()
-        top_row.setSpacing(8)
+        # Header row: Bilingual titles + score badge
+        header_row = QHBoxLayout()
+        header_row.setSpacing(8)
 
-        self.title_label = QLabel(
-            f"#{rank}  {doc.title_ar}  —  {doc.title_en}",
-            self,
-        )
+        title_text = f"{result.doc.title_ar}  —  {result.doc.title_en}"
+        self.title_label = QLabel(title_text, self)
         self.title_label.setObjectName("cardTitleLabel")
-        title_font = QFont(self.font())
-        title_font.setPointSize(11)
-        title_font.setBold(True)
-        self.title_label.setFont(title_font)
         self.title_label.setWordWrap(True)
-        self.title_label.setStyleSheet("color: #102A43; border: none;")
+        self.title_label.setStyleSheet("font-weight: 700; font-size: 13px; color: #0F172A;")
+        header_row.addWidget(self.title_label, 1)
 
-        self.score_badge = QLabel(
-            f"النتيجة / Score: {self.result.final_score:.4f}",
+        self.score_label = QLabel(
+            f"Final: {result.final_score:.3f} (IR: {result.ir_score:.3f})",
             self,
         )
-        self.score_badge.setObjectName("cardScoreBadge")
-        self.score_badge.setStyleSheet(
-            "background-color: #E0F2FE; color: #0369A1; border: 1px solid #BAE6FD; "
-            "border-radius: 4px; padding: 3px 8px; font-weight: bold;"
+        self.score_label.setObjectName("cardScoreLabel")
+        self.score_label.setStyleSheet(
+            "background-color: #EFF6FF; color: #1D4ED8; font-weight: 600; "
+            "border-radius: 4px; padding: 2px 8px;"
         )
+        header_row.addWidget(self.score_label, 0, Qt.AlignmentFlag.AlignTop)
+        root.addLayout(header_row)
 
-        top_row.addWidget(self.title_label, 1)
-        top_row.addWidget(self.score_badge, 0)
-        layout.addLayout(top_row)
+        # Metadata & Cost/Days badges row
+        badges_row = QHBoxLayout()
+        badges_row.setSpacing(8)
 
-        # Row 2: Authority, Channel, Days & Fee badges
-        meta_row = QHBoxLayout()
-        meta_row.setSpacing(8)
-
-        self.authority_label = QLabel(
-            f"الجهة: {doc.authority}  |  القناة: {doc.channel}",
+        self.authority_badge = QLabel(
+            f"{result.doc.authority} · {result.doc.channel}",
             self,
         )
-        self.authority_label.setObjectName("cardMetaLabel")
-        self.authority_label.setWordWrap(True)
-        self.authority_label.setStyleSheet("color: #486581; border: none;")
+        self.authority_badge.setObjectName("cardAuthorityBadge")
+        self.authority_badge.setStyleSheet(
+            "background-color: #F1F5F9; color: #334155; border-radius: 4px; padding: 2px 8px;"
+        )
+        badges_row.addWidget(self.authority_badge)
+
+        fee_display = (
+            "مجاناً / Free (0 EGP)"
+            if result.doc.fee_egp == 0
+            else f"{result.doc.fee_egp:g} EGP"
+        )
+        self.cost_badge = QLabel(fee_display, self)
+        self.cost_badge.setObjectName("cardCostBadge")
+        self.cost_badge.setStyleSheet(
+            "background-color: #ECFDF5; color: #047857; font-weight: 600; "
+            "border-radius: 4px; padding: 2px 8px;"
+        )
+        badges_row.addWidget(self.cost_badge)
 
         self.days_badge = QLabel(
-            f"⏱ {doc.processing_days} يوم / days",
+            f"{result.doc.processing_days} days / يوم",
             self,
         )
         self.days_badge.setObjectName("cardDaysBadge")
         self.days_badge.setStyleSheet(
-            "background-color: #FEF3C7; color: #92400E; border: 1px solid #FDE68A; "
-            "border-radius: 4px; padding: 2px 8px; font-weight: bold;"
+            "background-color: #FEF3C7; color: #B45309; font-weight: 600; "
+            "border-radius: 4px; padding: 2px 8px;"
         )
+        badges_row.addWidget(self.days_badge)
 
-        self.fee_badge = QLabel(
-            f"💰 {doc.fee_egp:.0f} ج.م / EGP",
+        badges_row.addStretch(1)
+        root.addLayout(badges_row)
+
+        # Readiness progress bar row
+        readiness_row = QHBoxLayout()
+        readiness_row.setSpacing(8)
+
+        total_reqs = len(result.doc.required_doc_ids)
+        owned_count = len(result.owned_doc_ids)
+        pct = int(round(max(0.0, min(1.0, result.readiness_score)) * 100))
+
+        self.readiness_caption = QLabel(
+            f"Readiness / الجاهزية: {pct}% ({owned_count}/{total_reqs} docs)",
             self,
         )
-        self.fee_badge.setObjectName("cardFeeBadge")
-        self.fee_badge.setStyleSheet(
-            "background-color: #DCFCE7; color: #166534; border: 1px solid #BBF7D0; "
-            "border-radius: 4px; padding: 2px 8px; font-weight: bold;"
-        )
-
-        meta_row.addWidget(self.authority_label, 1)
-        meta_row.addWidget(self.days_badge, 0)
-        meta_row.addWidget(self.fee_badge, 0)
-        layout.addLayout(meta_row)
-
-        # Row 3: Highlighted snippet
-        raw_snippet = self.result.snippet or build_snippet(doc, highlight_terms)
-        self.snippet_label = QLabel(self)
-        self.snippet_label.setObjectName("cardSnippetLabel")
-        self.snippet_label.setTextFormat(Qt.TextFormat.RichText)
-        self.snippet_label.setWordWrap(True)
-        self.snippet_label.setStyleSheet(
-            "color: #334E68; background-color: #F8FAFC; border: 1px solid #E2E8F0; "
-            "border-radius: 4px; padding: 6px 8px;"
-        )
-        self.snippet_label.setText(_render_highlighted_html(raw_snippet, highlight_terms))
-        layout.addWidget(self.snippet_label)
-
-        # Row 4: Readiness bar + Action buttons
-        bottom_row = QHBoxLayout()
-        bottom_row.setSpacing(8)
-
-        readiness_pct = max(0, min(100, int(round(self.result.readiness_score * 100))))
-        owned_count = len(self.result.owned_doc_ids)
-        total_req = owned_count + len(self.result.missing_doc_ids)
+        self.readiness_caption.setObjectName("cardReadinessLabel")
+        self.readiness_caption.setStyleSheet("color: #475569; font-size: 11px;")
+        readiness_row.addWidget(self.readiness_caption)
 
         self.readiness_bar = QProgressBar(self)
         self.readiness_bar.setObjectName("cardReadinessBar")
         self.readiness_bar.setRange(0, 100)
-        self.readiness_bar.setValue(readiness_pct)
-        self.readiness_bar.setMinimumWidth(170)
-        self.readiness_bar.setMaximumWidth(230)
-        self.readiness_bar.setFormat(
-            f"الجاهزية / Readiness: {readiness_pct}% ({owned_count}/{total_req})"
+        self.readiness_bar.setValue(pct)
+        self.readiness_bar.setTextVisible(True)
+        self.readiness_bar.setFormat("%p%")
+        self.readiness_bar.setFixedHeight(16)
+        readiness_row.addWidget(self.readiness_bar, 1)
+        root.addLayout(readiness_row)
+
+        # Highlighted snippet (computed via engine.build_snippet + engine.highlight_spans)
+        terms = list(result.matched_terms)
+        snippet_text = result.snippet or build_snippet(result.doc, terms, width=140)
+        spans = highlight_spans(snippet_text, terms)
+        self.snippet_text = snippet_text
+        self.snippet_label = QLabel(self)
+        self.snippet_label.setObjectName("cardSnippetLabel")
+        self.snippet_label.setTextFormat(Qt.TextFormat.RichText)
+        self.snippet_label.setWordWrap(True)
+        self.snippet_label.setText(_render_highlighted_html(snippet_text, spans))
+        self.snippet_label.setStyleSheet("color: #1E293B; font-size: 12px;")
+        root.addWidget(self.snippet_label)
+
+        # Footer actions: Rocchio feedback buttons + Prerequisite chain trigger
+        actions_row = QHBoxLayout()
+        actions_row.setSpacing(8)
+
+        self.relevant_btn = QPushButton("👍 Relevant / مفيد", self)
+        self.relevant_btn.setObjectName("cardRelevantBtn")
+        self.relevant_btn.setCheckable(True)
+        self.relevant_btn.setChecked(feedback_state is True)
+
+        self.non_relevant_btn = QPushButton("👎 Not Relevant / غير مفيد", self)
+        self.non_relevant_btn.setObjectName("cardNonRelevantBtn")
+        self.non_relevant_btn.setCheckable(True)
+        self.non_relevant_btn.setChecked(feedback_state is False)
+
+        self.relevant_btn.clicked.connect(self._on_relevant_clicked)
+        self.non_relevant_btn.clicked.connect(self._on_non_relevant_clicked)
+
+        actions_row.addWidget(self.relevant_btn)
+        actions_row.addWidget(self.non_relevant_btn)
+        actions_row.addStretch(1)
+
+        self.prereq_btn = QPushButton("المتطلبات / View Prerequisites", self)
+        self.prereq_btn.setObjectName("cardPrereqBtn")
+        self.prereq_btn.clicked.connect(
+            lambda: self.prerequisites_clicked.emit(self.result.doc)
         )
+        actions_row.addWidget(self.prereq_btn)
+        root.addLayout(actions_row)
 
-        self.like_button = QPushButton("👍 ملائم", self)
-        self.like_button.setObjectName("cardLikeButton")
-        self.like_button.setCheckable(True)
-        self.like_button.setChecked(self._feedback_state == "relevant")
-        self.like_button.clicked.connect(self._on_like_clicked)
-
-        self.dislike_button = QPushButton("👎 غير ملائم", self)
-        self.dislike_button.setObjectName("cardDislikeButton")
-        self.dislike_button.setCheckable(True)
-        self.dislike_button.setChecked(self._feedback_state == "non_relevant")
-        self.dislike_button.clicked.connect(self._on_dislike_clicked)
-
-        self.prereq_button = QPushButton("المتطلبات / Prerequisites", self)
-        self.prereq_button.setObjectName("cardPrereqButton")
-        self.prereq_button.setStyleSheet(
-            "QPushButton { background-color: #0D9488; color: #FFFFFF; border: none; "
-            "border-radius: 4px; padding: 5px 10px; font-weight: bold; }"
-            "QPushButton:hover { background-color: #0F766E; }"
-        )
-        self.prereq_button.clicked.connect(
-            lambda: self.view_prerequisites_requested.emit(self.doc_id)
-        )
-
-        self.xray_button = QPushButton("X-Ray", self)
-        self.xray_button.setObjectName("cardXrayButton")
-        self.xray_button.clicked.connect(
-            lambda: self.inspect_xray_requested.emit(self.result)
-        )
-
-        bottom_row.addWidget(self.readiness_bar, 0)
-        bottom_row.addStretch(1)
-        bottom_row.addWidget(self.like_button, 0)
-        bottom_row.addWidget(self.dislike_button, 0)
-        bottom_row.addWidget(self.xray_button, 0)
-        bottom_row.addWidget(self.prereq_button, 0)
-        layout.addLayout(bottom_row)
-
-    def _on_like_clicked(self, checked: bool) -> None:
+    def _on_relevant_clicked(self, checked: bool) -> None:
         if checked:
-            self.dislike_button.blockSignals(True)
-            self.dislike_button.setChecked(False)
-            self.dislike_button.blockSignals(False)
-            self._feedback_state = "relevant"
+            self.non_relevant_btn.setChecked(False)
+            self.feedback_toggled.emit(self.doc_id, True)
         else:
-            self._feedback_state = "none"
-        self.feedback_toggled.emit(self.doc_id, self._feedback_state)
+            self.feedback_toggled.emit(self.doc_id, None)
 
-    def _on_dislike_clicked(self, checked: bool) -> None:
+    def _on_non_relevant_clicked(self, checked: bool) -> None:
         if checked:
-            self.like_button.blockSignals(True)
-            self.like_button.setChecked(False)
-            self.like_button.blockSignals(False)
-            self._feedback_state = "non_relevant"
+            self.relevant_btn.setChecked(False)
+            self.feedback_toggled.emit(self.doc_id, False)
         else:
-            self._feedback_state = "none"
-        self.feedback_toggled.emit(self.doc_id, self._feedback_state)
+            self.feedback_toggled.emit(self.doc_id, None)
 
 
 class SearchView(QWidget):
     """Interactive search workspace with autocomplete, filters, cards, and Rocchio."""
 
-    results_updated = Signal(object)              # list[SearchResult] (filtered)
-    procedure_selected = Signal(str)              # doc_id
-    inspect_result_requested = Signal(object)     # SearchResult
-    search_executed = Signal(str, str, object)    # (query, model, list[SearchResult])
-    feedback_refined = Signal(object, object)     # (list[SearchResult], delta_map)
-    status_message = Signal(str)
+    procedure_selected = Signal(object)
+    results_updated = Signal(list)
+    search_failed = Signal(str)
+    rocchio_applied = Signal(dict)
 
     def __init__(
         self,
         index: InvertedIndexProtocol | None = None,
-        docs_by_id: Mapping[str, ProcedureDoc] | None = None,
-        taxonomy: Mapping[str, DocTaxonomyItem] | None = None,
-        *,
-        owned_doc_ids: Iterable[str] | None = None,
-        thread_pool: QThreadPool | None = None,
+        docs_by_id: dict[str, ProcedureDoc] | None = None,
+        taxonomy: dict[str, DocTaxonomyItem] | None = None,
+        trie: Any | None = None,
+        owned_doc_ids: set[str] | frozenset[str] | None = None,
+        docs: list[ProcedureDoc] | None = None,
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self.setObjectName("searchView")
-        self.setFont(load_cairo_font(10))
 
-        self._thread_pool = thread_pool or QThreadPool.globalInstance()
-        self._active_runnables: set[AsyncTaskRunnable] = set()
-        self._active_tasks = 0
-        self._request_seq = 0
+        self.index: InvertedIndexProtocol | None = index
+        self.docs_by_id: dict[str, ProcedureDoc] = {}
+        if docs_by_id:
+            self.docs_by_id = dict(docs_by_id)
+        elif docs:
+            self.docs_by_id = {doc.doc_id: doc for doc in docs}
 
-        self._index: InvertedIndexProtocol | None = index
-        self._docs_by_id: dict[str, ProcedureDoc] = dict(docs_by_id) if docs_by_id else {}
-        self._taxonomy: dict[str, DocTaxonomyItem] = dict(taxonomy) if taxonomy else {}
-        self._owned_doc_ids: set[str] = set(owned_doc_ids) if owned_doc_ids else set()
-        self._trie: Any = None
+        self.taxonomy: dict[str, DocTaxonomyItem] = dict(taxonomy) if taxonomy else {}
+        self.trie: Any | None = trie
+        self.owned_doc_ids: set[str] = set(owned_doc_ids) if owned_doc_ids else set()
 
+        self._thread_pool = QThreadPool.globalInstance()
+        self._worker_signals = _WorkerSignals(self)
+        self._worker_signals.search_finished.connect(self._on_search_finished)
+        self._worker_signals.rocchio_finished.connect(self._on_rocchio_finished)
+        self._worker_signals.failed.connect(self._on_worker_failed)
+
+        self._request_seq: int = 0
+        self._last_dispatched_id: int = 0
+        self._last_handled_id: int = 0
         self._last_query: str = ""
-        self._last_model: ModelName = "bm25"
-        self._raw_results: list[SearchResult] = []
-        self._displayed_results: list[SearchResult] = []
-        self._cards: list[ResultCardWidget] = []
-        self._relevant_ids: set[str] = set()
-        self._non_relevant_ids: set[str] = set()
-        self._last_delta: dict[str, tuple[float, float]] = {}
-        self._suggested_query: str = ""
+        self.suggested_query: str | None = None
+        self._unfiltered_results: list[SearchResult] = []
+        self.current_results: list[SearchResult] = []
+        self.cards: list[ProcedureCard] = []
+        self._feedback_map: dict[str, bool] = {}  # doc_id -> True (rel) | False (non-rel)
+        self._rocchio_deltas: dict[str, tuple[float, float]] = {}
 
         self._build_ui()
-        if self._index is not None:
-            self.set_context(
-                self._index,
-                self._docs_by_id,
-                self._taxonomy,
-                owned_doc_ids=self._owned_doc_ids,
-            )
+        self._ensure_trie()
+        self._populate_filter_options()
 
     # ------------------------------------------------------------------ #
-    # UI Construction                                                    #
+    # UI Construction
     # ------------------------------------------------------------------ #
     def _build_ui(self) -> None:
-        root_layout = QVBoxLayout(self)
-        root_layout.setContentsMargins(12, 12, 12, 12)
-        root_layout.setSpacing(8)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
 
-        # 1. Search Input Row
+        # 1. Search bar row + autocomplete
         search_row = QHBoxLayout()
         search_row.setSpacing(8)
 
         self.query_input = QLineEdit(self)
         self.query_input.setObjectName("searchQueryInput")
-        self.query_input.setClearButtonEnabled(True)
         self.query_input.setPlaceholderText(
-            "ابحث بالعربية أو الإنجليزية أو الفرانكو (مثال: تأجيل تجنيد، tagneed، passport)..."
+            "ابحث بالعربية أو الإنجليزية أو الفرانكو (مثال: تجنيد، passport، tagneed)..."
         )
-        self.query_input.textChanged.connect(self.update_autocomplete)
         self.query_input.returnPressed.connect(self.trigger_search)
+        self.query_input.textChanged.connect(self._on_query_text_changed)
 
-        self._completer_model = QStringListModel(self)
-        self.completer = QCompleter(self._completer_model, self)
+        self.completer_model = QStringListModel([], self)
+        self.completer = QCompleter(self.completer_model, self)
         self.completer.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
-        self.completer.setFilterMode(Qt.MatchFlag.MatchContains)
         self.completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
         self.query_input.setCompleter(self.completer)
+        search_row.addWidget(self.query_input, 1)
 
         self.model_combo = QComboBox(self)
         self.model_combo.setObjectName("searchModelCombo")
-        self.model_combo.addItem("BM25 (الافتراضي)", "bm25")
-        self.model_combo.addItem("TF-IDF Cosine", "tfidf")
-        self.model_combo.addItem("Boolean (منطقي)", "boolean")
+        self.model_combo.addItem("BM25", "bm25")
+        self.model_combo.addItem("TF-IDF", "tfidf")
+        self.model_combo.addItem("Boolean", "boolean")
+        self.model_combo.currentIndexChanged.connect(self._on_model_or_weight_changed)
+        search_row.addWidget(self.model_combo)
 
-        self.stemmer_checkbox = QCheckBox("تجذير / Stemmer", self)
-        self.stemmer_checkbox.setObjectName("searchStemmerCheckbox")
-        self.stemmer_checkbox.setChecked(True)
-
-        self.search_button = QPushButton("بحث  |  Search", self)
+        self.search_button = QPushButton("بحث / Search", self)
         self.search_button.setObjectName("searchSubmitButton")
-        self.search_button.setStyleSheet(
-            "QPushButton { background-color: #102A43; color: #FFFFFF; border: none; "
-            "border-radius: 6px; padding: 7px 16px; font-weight: bold; }"
-            "QPushButton:hover { background-color: #243B53; }"
-        )
-        self.search_button.clicked.connect(self.trigger_search)
+        self.search_button.clicked.connect(lambda: self.trigger_search())
+        search_row.addWidget(self.search_button)
 
-        search_row.addWidget(self.query_input, 1)
-        search_row.addWidget(self.model_combo, 0)
-        search_row.addWidget(self.stemmer_checkbox, 0)
-        search_row.addWidget(self.search_button, 0)
-        root_layout.addLayout(search_row)
+        layout.addLayout(search_row)
 
-        # 2. Filters & Wallet Beta Row
-        filter_frame = QFrame(self)
-        filter_frame.setObjectName("searchFilterBar")
-        filter_frame.setStyleSheet(
-            "QFrame#searchFilterBar { background-color: #F1F5F9; border: 1px solid #CBD5E1; "
-            "border-radius: 6px; }"
-        )
-        filter_row = QHBoxLayout(filter_frame)
-        filter_row.setContentsMargins(10, 6, 10, 6)
-        filter_row.setSpacing(8)
+        # 2. Metadata filters & retrieval parameters bar
+        filters_row = QHBoxLayout()
+        filters_row.setSpacing(8)
 
-        filter_row.addWidget(QLabel("الجهة / Authority:", filter_frame))
-        self.authority_combo = QComboBox(filter_frame)
-        self.authority_combo.setObjectName("filterAuthorityCombo")
-        self.authority_combo.addItem("الكل / All", "")
-        self.authority_combo.currentIndexChanged.connect(self.apply_active_filters)
-        filter_row.addWidget(self.authority_combo, 1)
+        filters_row.addWidget(QLabel("Authority / الجهة:", self))
+        self.authority_combo = QComboBox(self)
+        self.authority_combo.setObjectName("authorityFilterCombo")
+        self.authority_combo.addItem("All Authorities / كل الجهات", "")
+        self.authority_combo.currentIndexChanged.connect(self._on_filters_changed)
+        filters_row.addWidget(self.authority_combo)
 
-        filter_row.addWidget(QLabel("القناة / Channel:", filter_frame))
-        self.channel_combo = QComboBox(filter_frame)
-        self.channel_combo.setObjectName("filterChannelCombo")
-        self.channel_combo.addItem("الكل / All", "")
-        self.channel_combo.currentIndexChanged.connect(self.apply_active_filters)
-        filter_row.addWidget(self.channel_combo, 1)
+        filters_row.addWidget(QLabel("Channel / القناة:", self))
+        self.channel_combo = QComboBox(self)
+        self.channel_combo.setObjectName("channelFilterCombo")
+        self.channel_combo.addItem("All Channels / كل القنوات", "")
+        self.channel_combo.currentIndexChanged.connect(self._on_filters_changed)
+        filters_row.addWidget(self.channel_combo)
 
-        filter_row.addWidget(QLabel("أقصى مدة (أيام) / Max Days:", filter_frame))
-        self.max_days_spin = QSpinBox(filter_frame)
-        self.max_days_spin.setObjectName("filterMaxDaysSpin")
+        filters_row.addWidget(QLabel("Max Days / أقصى مدة:", self))
+        self.max_days_spin = QSpinBox(self)
+        self.max_days_spin.setObjectName("maxDaysFilterSpin")
         self.max_days_spin.setRange(0, 365)
-        self.max_days_spin.setSpecialValueText("الكل / Any")
         self.max_days_spin.setValue(0)
-        self.max_days_spin.valueChanged.connect(self.apply_active_filters)
-        filter_row.addWidget(self.max_days_spin, 0)
+        self.max_days_spin.setSpecialValueText("Any / الكل")
+        self.max_days_spin.setSuffix(" d")
+        self.max_days_spin.valueChanged.connect(self._on_filters_changed)
+        filters_row.addWidget(self.max_days_spin)
 
-        self.beta_label = QLabel("وزن المحفظة β: 0.00", filter_frame)
-        self.beta_label.setObjectName("walletBetaLabel")
-        self.beta_slider = QSlider(Qt.Orientation.Horizontal, filter_frame)
-        self.beta_slider.setObjectName("walletBetaSlider")
-        self.beta_slider.setRange(0, 100)
-        self.beta_slider.setValue(0)
-        self.beta_slider.setFixedWidth(100)
-        self.beta_slider.valueChanged.connect(self._on_beta_slider_changed)
-        filter_row.addWidget(self.beta_label, 0)
-        filter_row.addWidget(self.beta_slider, 0)
+        filters_row.addWidget(QLabel("Wallet β:", self))
+        self.beta_spin = QDoubleSpinBox(self)
+        self.beta_spin.setObjectName("walletBetaSpin")
+        self.beta_spin.setRange(0.0, 1.0)
+        self.beta_spin.setSingleStep(0.05)
+        self.beta_spin.setValue(0.30)
+        self.beta_spin.valueChanged.connect(self._on_model_or_weight_changed)
+        filters_row.addWidget(self.beta_spin)
 
-        self.clear_filters_button = QPushButton("مسح الفلاتر / Reset", filter_frame)
+        self.stemmer_checkbox = QCheckBox("Stemming / التجذير", self)
+        self.stemmer_checkbox.setObjectName("stemmerCheckBox")
+        self.stemmer_checkbox.setChecked(True)
+        self.stemmer_checkbox.toggled.connect(self._on_model_or_weight_changed)
+        filters_row.addWidget(self.stemmer_checkbox)
+
+        self.clear_filters_button = QPushButton("Reset Filters", self)
         self.clear_filters_button.setObjectName("clearFiltersButton")
-        self.clear_filters_button.clicked.connect(self.clear_filters)
-        filter_row.addWidget(self.clear_filters_button, 0)
+        self.clear_filters_button.clicked.connect(self.reset_filters)
+        filters_row.addWidget(self.clear_filters_button)
 
-        root_layout.addWidget(filter_frame)
+        filters_row.addStretch(1)
+        layout.addLayout(filters_row)
 
-        # 3. "Did you mean...?" Banner
+        # 3. "Did you mean...?" banner (hidden unless typo suggestion is found)
         self.did_you_mean_banner = QFrame(self)
         self.did_you_mean_banner.setObjectName("didYouMeanBanner")
         self.did_you_mean_banner.setStyleSheet(
-            "QFrame#didYouMeanBanner { background-color: #FFFBEB; border: 1px solid #FDE68A; "
-            "border-radius: 6px; }"
+            "QFrame#didYouMeanBanner {"
+            "  background-color: #FFFBEB;"
+            "  border: 1px solid #F59E0B;"
+            "  border-radius: 6px;"
+            "  padding: 4px 8px;"
+            "}"
         )
         dym_layout = QHBoxLayout(self.did_you_mean_banner)
-        dym_layout.setContentsMargins(10, 6, 10, 6)
-        dym_layout.setSpacing(8)
-
-        self.did_you_mean_label = QLabel(self.did_you_mean_banner)
-        self.did_you_mean_label.setObjectName("didYouMeanLabel")
-        self.did_you_mean_label.setStyleSheet("color: #92400E; font-weight: bold; border: none;")
-
-        self.did_you_mean_button = QPushButton(self.did_you_mean_banner)
+        dym_layout.setContentsMargins(8, 4, 8, 4)
+        self.did_you_mean_button = QPushButton("", self.did_you_mean_banner)
         self.did_you_mean_button.setObjectName("didYouMeanButton")
+        self.did_you_mean_button.setFlat(True)
         self.did_you_mean_button.setStyleSheet(
-            "QPushButton { background-color: #D97706; color: #FFFFFF; border: none; "
-            "border-radius: 4px; padding: 4px 10px; font-weight: bold; }"
+            "color: #B45309; font-weight: 700; text-align: left;"
         )
-        self.did_you_mean_button.clicked.connect(self._apply_spelling_suggestion)
-
-        dym_layout.addWidget(self.did_you_mean_label, 1)
-        dym_layout.addWidget(self.did_you_mean_button, 0)
+        self.did_you_mean_button.clicked.connect(self._apply_did_you_mean)
+        dym_layout.addWidget(self.did_you_mean_button)
+        dym_layout.addStretch(1)
         self.did_you_mean_banner.setVisible(False)
-        root_layout.addWidget(self.did_you_mean_banner)
+        layout.addWidget(self.did_you_mean_banner)
 
-        # 4. Rocchio Feedback & Status Bar
-        feedback_row = QHBoxLayout()
-        feedback_row.setSpacing(8)
+        # 4. Status + Rocchio Relevance Feedback bar
+        status_row = QHBoxLayout()
+        status_row.setSpacing(8)
 
-        self.results_summary_label = QLabel(
-            "أدخل استعلاماً للبدء  |  Enter a query to search",
-            self,
-        )
-        self.results_summary_label.setObjectName("searchResultsSummaryLabel")
-        summary_font = QFont(self.font())
-        summary_font.setBold(True)
-        self.results_summary_label.setFont(summary_font)
+        self.status_label = QLabel("Ready / جاهز للبحث", self)
+        self.status_label.setObjectName("searchStatusLabel")
+        self.status_label.setStyleSheet("color: #475569; font-size: 12px;")
+        status_row.addWidget(self.status_label, 1)
 
-        self.feedback_status_label = QLabel("👍 0  |  👎 0", self)
-        self.feedback_status_label.setObjectName("rocchioFeedbackStatusLabel")
-
-        self.refine_button = QPushButton("تحسين بـ Rocchio  |  Refine", self)
+        self.refine_button = QPushButton("Refine Results (Rocchio) / تحسين النتائج", self)
         self.refine_button.setObjectName("rocchioRefineButton")
         self.refine_button.setEnabled(False)
         self.refine_button.clicked.connect(self.trigger_rocchio_refinement)
+        status_row.addWidget(self.refine_button)
 
-        self.reset_feedback_button = QPushButton("مسح التقييم / Clear", self)
+        self.reset_feedback_button = QPushButton("Clear Feedback", self)
         self.reset_feedback_button.setObjectName("rocchioResetButton")
         self.reset_feedback_button.setEnabled(False)
-        self.reset_feedback_button.clicked.connect(self.clear_feedback)
+        self.reset_feedback_button.clicked.connect(self.reset_feedback)
+        status_row.addWidget(self.reset_feedback_button)
 
-        self.busy_bar = QProgressBar(self)
-        self.busy_bar.setObjectName("searchBusyBar")
-        self.busy_bar.setRange(0, 0)
-        self.busy_bar.setFixedWidth(120)
-        self.busy_bar.setVisible(False)
+        layout.addLayout(status_row)
 
-        feedback_row.addWidget(self.results_summary_label, 1)
-        feedback_row.addWidget(self.busy_bar, 0)
-        feedback_row.addWidget(self.feedback_status_label, 0)
-        feedback_row.addWidget(self.refine_button, 0)
-        feedback_row.addWidget(self.reset_feedback_button, 0)
-        root_layout.addLayout(feedback_row)
+        # 5. Scrollable ranked cards container
+        self.scroll_area = QScrollArea(self)
+        self.scroll_area.setObjectName("resultsScrollArea")
+        self.scroll_area.setWidgetResizable(True)
+        self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
 
-        # 5. Scrollable Ranked Results Container
-        self.results_scroll = QScrollArea(self)
-        self.results_scroll.setObjectName("searchResultsScrollArea")
-        self.results_scroll.setWidgetResizable(True)
-        self.results_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.cards_container = QWidget(self.scroll_area)
+        self.cards_container.setObjectName("cardsContainer")
+        self.cards_container.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+        )
+        self.results_layout = QVBoxLayout(self.cards_container)
+        self.results_layout.setContentsMargins(0, 0, 0, 0)
+        self.results_layout.setSpacing(10)
+        self.results_layout.addStretch(1)
 
-        self.cards_host = QWidget(self.results_scroll)
-        self.cards_host.setObjectName("searchCardsHost")
-        self.cards_layout = QVBoxLayout(self.cards_host)
-        self.cards_layout.setContentsMargins(0, 4, 0, 4)
-        self.cards_layout.setSpacing(10)
-        self.cards_layout.addStretch(1)
-
-        self.results_scroll.setWidget(self.cards_host)
-        root_layout.addWidget(self.results_scroll, 1)
+        self.scroll_area.setWidget(self.cards_container)
+        layout.addWidget(self.scroll_area, 1)
 
     # ------------------------------------------------------------------ #
-    # Context Wiring & Accessors                                         #
+    # Context Setters (called by main.py and tests)
     # ------------------------------------------------------------------ #
     def set_context(
         self,
-        index: InvertedIndexProtocol,
-        docs_by_id: Mapping[str, ProcedureDoc],
-        taxonomy: Mapping[str, DocTaxonomyItem],
         *,
+        index: InvertedIndexProtocol | None = None,
+        docs_by_id: dict[str, ProcedureDoc] | None = None,
+        docs: list[ProcedureDoc] | None = None,
+        taxonomy: dict[str, DocTaxonomyItem] | None = None,
+        trie: Any | None = None,
         owned_doc_ids: Iterable[str] | None = None,
     ) -> None:
-        """Bind index, procedure corpus, and taxonomy, rebuilding trie & filter dropdowns."""
-        self._index = index
-        self._docs_by_id = dict(docs_by_id)
-        self._taxonomy = dict(taxonomy)
+        """Update corpus, index, trie, and wallet state in one call."""
+        if index is not None:
+            self.index = index
+        if docs_by_id is not None:
+            self.docs_by_id = dict(docs_by_id)
+        elif docs is not None:
+            self.docs_by_id = {doc.doc_id: doc for doc in docs}
+        if taxonomy is not None:
+            self.taxonomy = dict(taxonomy)
+        if trie is not None:
+            self.trie = trie
         if owned_doc_ids is not None:
-            self._owned_doc_ids = set(owned_doc_ids)
+            self.owned_doc_ids = {str(item) for item in owned_doc_ids}
 
-        self._rebuild_trie()
+        self._ensure_trie()
         self._populate_filter_options()
 
-    def _rebuild_trie(self) -> None:
-        if self._index is None or build_trie is None:
-            self._trie = None
-            return
-        self._trie = build_trie(
-            self._index,
-            list(self._docs_by_id.values()),
-            self._taxonomy,
-        )
+    def set_index(self, index: InvertedIndexProtocol) -> None:
+        self.index = index
+        self._ensure_trie()
+
+    def set_docs(
+        self, docs: dict[str, ProcedureDoc] | list[ProcedureDoc]
+    ) -> None:
+        if isinstance(docs, dict):
+            self.docs_by_id = dict(docs)
+        else:
+            self.docs_by_id = {doc.doc_id: doc for doc in docs}
+        self._ensure_trie()
+        self._populate_filter_options()
+
+    def set_taxonomy(self, taxonomy: dict[str, DocTaxonomyItem]) -> None:
+        self.taxonomy = dict(taxonomy)
+        self._ensure_trie()
+
+    def set_trie(self, trie: Any) -> None:
+        self.trie = trie
+
+    def on_wallet_changed(self, owned_doc_ids: Iterable[str]) -> None:
+        """Synchronize wallet ownership and re-rank active query if present."""
+        self.owned_doc_ids = {str(item) for item in owned_doc_ids}
+        if self._last_query:
+            self.trigger_search(self._last_query)
+
+    set_owned_doc_ids = on_wallet_changed
+    update_wallet = on_wallet_changed
+
+    def _ensure_trie(self) -> None:
+        """Build PrefixTrie via ``core.preprocessing.build_trie`` when inputs exist."""
+        if (
+            self.trie is None
+            and self.index is not None
+            and self.docs_by_id
+            and callable(_build_trie)
+        ):
+            self.trie = _build_trie(
+                self.index,
+                list(self.docs_by_id.values()),
+                self.taxonomy,
+            )
 
     def _populate_filter_options(self) -> None:
+        """Populate Authority and Channel dropdowns from loaded ProcedureDocs."""
+        current_auth = self.authority_combo.currentData()
+        current_chan = self.channel_combo.currentData()
+
         authorities = sorted(
-            {doc.authority.strip() for doc in self._docs_by_id.values() if doc.authority.strip()}
+            {doc.authority for doc in self.docs_by_id.values() if doc.authority}
         )
-        channels: set[str] = set()
-        for doc in self._docs_by_id.values():
-            raw = doc.channel.strip()
-            if raw:
-                channels.add(raw)
-                for part in raw.split("/"):
-                    cleaned = part.strip()
-                    if cleaned:
-                        channels.add(cleaned)
+        channels = sorted(
+            {doc.channel for doc in self.docs_by_id.values() if doc.channel}
+        )
 
         self.authority_combo.blockSignals(True)
         self.authority_combo.clear()
-        self.authority_combo.addItem("الكل / All", "")
+        self.authority_combo.addItem("All Authorities / كل الجهات", "")
         for auth in authorities:
             self.authority_combo.addItem(auth, auth)
+        if current_auth in authorities:
+            self.authority_combo.setCurrentIndex(
+                self.authority_combo.findData(current_auth)
+            )
         self.authority_combo.blockSignals(False)
 
         self.channel_combo.blockSignals(True)
         self.channel_combo.clear()
-        self.channel_combo.addItem("الكل / All", "")
-        for ch in sorted(channels):
-            self.channel_combo.addItem(ch, ch)
+        self.channel_combo.addItem("All Channels / كل القنوات", "")
+        for chan in channels:
+            self.channel_combo.addItem(chan, chan)
+        if current_chan in channels:
+            self.channel_combo.setCurrentIndex(
+                self.channel_combo.findData(current_chan)
+            )
         self.channel_combo.blockSignals(False)
 
-    @property
-    def current_results(self) -> list[SearchResult]:
-        """Return currently displayed (filtered) ``SearchResult`` list."""
-        return list(self._displayed_results)
-
-    @property
-    def result_cards(self) -> list[ResultCardWidget]:
-        """Return currently rendered ``ResultCardWidget`` instances in display order."""
-        return list(self._cards)
-
-    @property
-    def last_rocchio_delta(self) -> dict[str, tuple[float, float]]:
-        return dict(self._last_delta)
-
-    def current_model(self) -> ModelName:
-        data = self.model_combo.currentData()
-        return data if data in {"bm25", "tfidf", "boolean"} else "bm25"
-
-    def set_model(self, model: ModelName) -> None:
-        idx = self.model_combo.findData(model)
-        if idx != -1:
-            self.model_combo.setCurrentIndex(idx)
-
-    def current_beta(self) -> float:
-        return self.beta_slider.value() / 100.0
-
-    def set_beta(self, beta: float) -> None:
-        clamped = max(0, min(100, int(round(beta * 100))))
-        self.beta_slider.setValue(clamped)
-
+    # ------------------------------------------------------------------ #
+    # Filter Helpers
+    # ------------------------------------------------------------------ #
     def current_filters(self) -> SearchFilters:
-        auth = str(self.authority_combo.currentData() or "").strip()
-        chan = str(self.channel_combo.currentData() or "").strip()
+        """Build a frozen ``SearchFilters`` object from the current UI controls."""
+        auth = self.authority_combo.currentData()
+        chan = self.channel_combo.currentData()
         days_val = self.max_days_spin.value()
+
+        authorities = frozenset({str(auth)}) if auth else frozenset()
+        channels = frozenset({str(chan)}) if chan else frozenset()
+        max_days = int(days_val) if days_val > 0 else None
+
         return SearchFilters(
-            authorities=frozenset({auth}) if auth else frozenset(),
-            channels=frozenset({chan}) if chan else frozenset(),
-            max_days=days_val if days_val > 0 else None,
+            authorities=authorities,
+            channels=channels,
+            max_days=max_days,
         )
 
-    def autocomplete_suggestions(self) -> list[str]:
-        return list(self._completer_model.stringList())
-
-    # ------------------------------------------------------------------ #
-    # Autocomplete & Typo Suggestion (delegated to core.preprocessing)   #
-    # ------------------------------------------------------------------ #
-    @Slot(str)
-    def update_autocomplete(self, text: str) -> list[str]:
-        """Query ``PrefixTrie.autocomplete`` for live Arabic/English/Franco typing."""
-        prefix = text.strip()
-        if not prefix or self._trie is None:
-            self._completer_model.setStringList([])
-            return []
-
-        suggestions = list(self._trie.autocomplete(prefix, limit=8))
-        if not suggestions and " " in prefix:
-            last_word = prefix.split()[-1]
-            suggestions = list(self._trie.autocomplete(last_word, limit=8))
-
-        self._completer_model.setStringList(suggestions)
-        return suggestions
-
-    def check_spelling_suggestion(self, query: str) -> str | None:
-        """Ask ``suggest_correction`` for a closer query if tokens are out-of-vocabulary."""
-        if self._index is None or suggest_correction is None:
-            return None
-        cleaned = query.strip()
-        if not cleaned:
-            return None
-
-        vocab = self._index.vocabulary()
-        if not vocab:
-            return None
-
-        tokens = cleaned.split()
-        changed = False
-        rebuilt: list[str] = []
-        for tok in tokens:
-            if tok in vocab or tok.lower() in vocab or len(tok) < 3:
-                rebuilt.append(tok)
-                continue
-            suggestion = suggest_correction(tok, vocab, max_distance=2)
-            if suggestion is not None and suggestion != tok:
-                rebuilt.append(suggestion)
-                changed = True
-            else:
-                rebuilt.append(tok)
-
-        if not changed:
-            return None
-        candidate = " ".join(rebuilt)
-        return candidate if candidate != cleaned else None
-
-    def _update_did_you_mean_banner(self, query: str, results: list[SearchResult]) -> None:
-        suggestion = self.check_spelling_suggestion(query)
-        if not suggestion:
-            self._suggested_query = ""
-            self.did_you_mean_banner.setVisible(False)
-            return
-
-        # Show banner when zero hits OR when the suggested term appears in recovered hits
-        matched_vocab = {term for res in results for term in res.matched_terms}
-        suggested_tokens = set(suggestion.split())
-        if not results or bool(suggested_tokens & matched_vocab):
-            self._suggested_query = suggestion
-            self.did_you_mean_label.setText(
-                f"هل تقصد / Did you mean: «{suggestion}»؟"
-            )
-            self.did_you_mean_button.setText(f"بحث عن: {suggestion}")
-            self.did_you_mean_banner.setVisible(True)
-        else:
-            self._suggested_query = ""
-            self.did_you_mean_banner.setVisible(False)
-
-    @Slot()
-    def _apply_spelling_suggestion(self) -> None:
-        if not self._suggested_query:
-            return
-        self.query_input.setText(self._suggested_query)
-        self.trigger_search()
-
-    # ------------------------------------------------------------------ #
-    # Asynchronous Search & Rocchio Execution (QThreadPool)              #
-    # ------------------------------------------------------------------ #
-    @Slot()
-    def trigger_search(self) -> None:
-        """Dispatch ``retrieval.engine.run_query`` on ``QThreadPool`` without blocking UI."""
-        query = self.query_input.text().strip()
-        self._last_query = query
-        self._last_model = self.current_model()
-
-        if not query or self._index is None:
-            self._raw_results = []
-            self._displayed_results = []
-            self.did_you_mean_banner.setVisible(False)
-            self._render_cards([], highlight_terms=[])
-            self.results_summary_label.setText(
-                "أدخل استعلاماً للبدء  |  Enter a query to search"
-            )
-            self.results_updated.emit([])
-            return
-
-        self._request_seq += 1
-        seq = self._request_seq
-        model = self._last_model
-        use_stemmer = self.stemmer_checkbox.isChecked()
-        beta = self.current_beta()
-        owned_snapshot = set(self._owned_doc_ids)
-        index_ref = self._index
-        docs_ref = self._docs_by_id
-
-        def _worker() -> list[SearchResult]:
-            return run_query(
-                query,
-                index_ref,
-                docs_ref,
-                model=model,
-                owned_doc_ids=owned_snapshot,
-                beta=beta,
-                filters=None,  # filters applied interactively via engine.filter_results
-                use_stemmer=use_stemmer,
-                limit=50,
-            )
-
-        self._submit_worker(
-            _worker,
-            on_result=lambda res, s=seq, q=query, m=model: self._on_search_complete(s, q, m, res),
-            on_error=lambda err, s=seq: self._on_worker_error(s, err),
-        )
-
-    def _on_search_complete(
-        self,
-        seq: int,
-        query: str,
-        model: ModelName,
-        results: list[SearchResult],
-    ) -> None:
-        if seq != self._request_seq:
-            return
-        self._raw_results = list(results)
-        self._update_did_you_mean_banner(query, self._raw_results)
-        self.apply_active_filters()
-        self.search_executed.emit(query, model, list(self._displayed_results))
-
-    @Slot()
-    def trigger_rocchio_refinement(self) -> None:
-        """Dispatch ``retrieval.engine.refine_with_feedback`` on ``QThreadPool``."""
-        query = self._last_query or self.query_input.text().strip()
-        if not query or self._index is None:
-            return
-        if not self._relevant_ids and not self._non_relevant_ids:
-            return
-
-        self._request_seq += 1
-        seq = self._request_seq
-        rel_ids = sorted(self._relevant_ids)
-        non_rel_ids = sorted(self._non_relevant_ids)
-        use_stemmer = self.stemmer_checkbox.isChecked()
-        index_ref = self._index
-        docs_ref = self._docs_by_id
-
-        def _worker() -> tuple[list[SearchResult], dict[str, tuple[float, float]]]:
-            return refine_with_feedback(
-                query,
-                index_ref,
-                docs_ref,
-                rel_ids,
-                non_rel_ids,
-                use_stemmer=use_stemmer,
-                limit=50,
-            )
-
-        self._submit_worker(
-            _worker,
-            on_result=lambda payload, s=seq: self._on_rocchio_complete(s, payload),
-            on_error=lambda err, s=seq: self._on_worker_error(s, err),
-        )
-
-    def _on_rocchio_complete(
-        self,
-        seq: int,
-        payload: tuple[list[SearchResult], dict[str, tuple[float, float]]],
-    ) -> None:
-        if seq != self._request_seq:
-            return
-        results, delta = payload
-        self._raw_results = list(results)
-        self._last_delta = dict(delta)
-        self.apply_active_filters()
-        self.feedback_refined.emit(list(self._displayed_results), dict(self._last_delta))
-        self.status_message.emit(
-            f"تم تحسين النتائج بـ Rocchio ({len(self._displayed_results)} نتيجة)"
-        )
-
-    def _on_worker_error(self, seq: int, error_msg: str) -> None:
-        if seq != self._request_seq:
-            return
-        self.results_summary_label.setText(f"خطأ في الاستعلام / Query error: {error_msg}")
-        self.status_message.emit(error_msg)
-
-    def _submit_worker(
-        self,
-        fn: Any,
-        *,
-        on_result: Any,
-        on_error: Any,
-    ) -> AsyncTaskRunnable:
-        runnable = AsyncTaskRunnable(fn)
-        self._active_runnables.add(runnable)
-        self._active_tasks += 1
-        self.busy_bar.setVisible(True)
-        self.search_button.setEnabled(False)
-        self.refine_button.setEnabled(False)
-
-        runnable.signals.result.connect(on_result)
-        runnable.signals.error.connect(on_error)
-        runnable.signals.finished.connect(lambda r=runnable: self._on_worker_finished(r))
-        self._thread_pool.start(runnable)
-        return runnable
-
-    def _on_worker_finished(self, runnable: AsyncTaskRunnable) -> None:
-        self._active_runnables.discard(runnable)
-        self._active_tasks = max(0, self._active_tasks - 1)
-        if self._active_tasks == 0:
-            self.busy_bar.setVisible(False)
-            self.search_button.setEnabled(True)
-            self._refresh_feedback_controls()
-
-    def wait_for_tasks(self, timeout_ms: int = 5000) -> bool:
-        """Wait for background worker tasks and flush queued Qt signals (for tests)."""
-        deadline = time.monotonic() + (timeout_ms / 1000.0)
-        app = QApplication.instance()
-        while time.monotonic() < deadline:
-            self._thread_pool.waitForDone(30)
-            if isinstance(app, QApplication):
-                app.processEvents()
-            if self._active_tasks == 0:
-                return True
-        if isinstance(app, QApplication):
-            app.processEvents()
-        return self._active_tasks == 0
-
-    # ------------------------------------------------------------------ #
-    # Interactive Filters, Wallet Sync & Card Rendering                  #
-    # ------------------------------------------------------------------ #
-    @Slot()
-    def apply_active_filters(self) -> list[SearchResult]:
-        """Filter ``_raw_results`` through ``retrieval.engine.filter_results`` and re-render."""
-        filters = self.current_filters()
-        self._displayed_results = filter_results(self._raw_results, filters)
-
-        query_terms = [t for t in self._last_query.split() if t]
-        self._render_cards(self._displayed_results, highlight_terms=query_terms)
-
-        total_raw = len(self._raw_results)
-        total_shown = len(self._displayed_results)
-        if total_raw == total_shown:
-            self.results_summary_label.setText(
-                f"عدد النتائج: {total_shown}  |  Results: {total_shown}"
-            )
-        else:
-            self.results_summary_label.setText(
-                f"المعروض: {total_shown} من {total_raw}  |  Showing {total_shown} of {total_raw}"
-            )
-
-        self.results_updated.emit(list(self._displayed_results))
-        return list(self._displayed_results)
-
-    @Slot()
-    def clear_filters(self) -> None:
-        """Reset all metadata filters and re-display unfiltered results."""
-        self.authority_combo.blockSignals(True)
-        self.channel_combo.blockSignals(True)
-        self.max_days_spin.blockSignals(True)
-
+    def reset_filters(self) -> None:
+        """Reset all metadata filter controls to unconstrained defaults."""
         self.authority_combo.setCurrentIndex(0)
         self.channel_combo.setCurrentIndex(0)
         self.max_days_spin.setValue(0)
 
-        self.authority_combo.blockSignals(False)
-        self.channel_combo.blockSignals(False)
-        self.max_days_spin.blockSignals(False)
-        self.apply_active_filters()
+    def _on_filters_changed(self) -> None:
+        """Re-apply ``engine.filter_results`` immediately when filters change."""
+        if not self._unfiltered_results:
+            return
+        filtered = filter_results(self._unfiltered_results, self.current_filters())
+        self._render_results(filtered)
 
-    @Slot(int)
-    def _on_beta_slider_changed(self, value: int) -> None:
-        beta = value / 100.0
-        self.beta_label.setText(f"وزن المحفظة β: {beta:.2f}")
-        if self._last_query:
-            self.trigger_search()
-
-    @Slot(object)
-    def on_wallet_changed(self, owned_doc_ids: Iterable[str]) -> None:
-        """Synchronize wallet ownership and re-run active search if present."""
-        self._owned_doc_ids = set(owned_doc_ids)
-        if self._last_query:
-            self.trigger_search()
-
-    @Slot(str, str)
-    def _on_card_feedback_toggled(self, doc_id: str, state: str) -> None:
-        self._relevant_ids.discard(doc_id)
-        self._non_relevant_ids.discard(doc_id)
-        if state == "relevant":
-            self._relevant_ids.add(doc_id)
-        elif state == "non_relevant":
-            self._non_relevant_ids.add(doc_id)
-        self._refresh_feedback_controls()
-
-    @Slot()
-    def clear_feedback(self) -> None:
-        self._relevant_ids.clear()
-        self._non_relevant_ids.clear()
-        self._last_delta.clear()
-        self._refresh_feedback_controls()
-        if self._last_query:
-            self.trigger_search()
-
-    def _refresh_feedback_controls(self) -> None:
-        has_feedback = bool(self._relevant_ids or self._non_relevant_ids)
-        self.feedback_status_label.setText(
-            f"👍 {len(self._relevant_ids)}  |  👎 {len(self._non_relevant_ids)}"
-        )
-        self.refine_button.setEnabled(has_feedback and self._active_tasks == 0)
-        self.reset_feedback_button.setEnabled(has_feedback)
-
-    def _render_cards(
-        self,
-        results: list[SearchResult],
-        *,
-        highlight_terms: list[str],
-    ) -> None:
-        while self.cards_layout.count() > 0:
-            item = self.cards_layout.takeAt(0)
-            widget = item.widget()
-            if widget is not None:
-                widget.deleteLater()
-        self._cards.clear()
-
-        if not results:
-            empty_label = QLabel(
-                "لا توجد نتائج مطابقة للبحث أو الفلاتر الحالية  |  "
-                "No procedures matched the query or active filters.",
-                self.cards_host,
-            )
-            empty_label.setObjectName("emptySearchResultsLabel")
-            empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            empty_label.setStyleSheet("color: #627D98; padding: 24px;")
-            self.cards_layout.addWidget(empty_label)
-            self.cards_layout.addStretch(1)
+    # ------------------------------------------------------------------ #
+    # Autocomplete & "Did You Mean...?"
+    # ------------------------------------------------------------------ #
+    def _on_query_text_changed(self, text: str) -> None:
+        """Query PrefixTrie for Arabic/English/Franco autocomplete suggestions."""
+        if self.trie is None or not text or text[-1].isspace():
+            self.completer_model.setStringList([])
             return
 
-        for idx, res in enumerate(results, start=1):
-            fb_state = (
-                "relevant"
-                if res.doc.doc_id in self._relevant_ids
-                else ("non_relevant" if res.doc.doc_id in self._non_relevant_ids else "none")
-            )
-            terms_for_card = list(dict.fromkeys([*res.matched_terms, *highlight_terms]))
-            card = ResultCardWidget(
-                res,
-                rank=idx,
-                highlight_terms=terms_for_card,
-                feedback_state=fb_state,
-                parent=self.cards_host,
-            )
-            card.view_prerequisites_requested.connect(self.procedure_selected.emit)
-            card.inspect_xray_requested.connect(self.inspect_result_requested.emit)
-            card.feedback_toggled.connect(self._on_card_feedback_toggled)
-            self.cards_layout.addWidget(card)
-            self._cards.append(card)
+        stripped = text.strip()
+        last_token = stripped.rsplit(maxsplit=1)[-1]
+        suggestions = list(self.trie.autocomplete(last_token, limit=8))
+        if len(stripped.split()) > 1:
+            for item in self.trie.autocomplete(stripped, limit=8):
+                if item not in suggestions and len(suggestions) < 8:
+                    suggestions.append(item)
 
-        self.cards_layout.addStretch(1)
+        self.completer_model.setStringList(suggestions)
+        if suggestions and self.query_input.hasFocus():
+            self.completer.complete()
+
+    def _update_did_you_mean(self, query: str, results: list[SearchResult]) -> None:
+        """Show typo suggestion banner via ``core.preprocessing.suggest_correction``."""
+        suggest_fn = getattr(_preprocessing, "suggest_correction", _suggest_correction)
+        if not query.strip() or self.index is None or not callable(suggest_fn):
+            self.suggested_query = None
+            self.did_you_mean_banner.setVisible(False)
+            return
+
+        vocab = self.index.vocabulary()
+        if not vocab:
+            self.suggested_query = None
+            self.did_you_mean_banner.setVisible(False)
+            return
+
+        matched_vocab_terms = {
+            term for res in results for term in res.matched_terms
+        }
+
+        raw_tokens = query.strip().split()
+        corrected_tokens: list[str] = []
+        changed = False
+        for tok in raw_tokens:
+            low = tok.lower()
+            if tok in vocab or low in vocab:
+                corrected_tokens.append(tok)
+                continue
+            suggestion = suggest_fn(tok, vocab, max_distance=2)
+            if suggestion and suggestion != tok:
+                if not results or (
+                    suggestion in matched_vocab_terms
+                    and not low.startswith(suggestion.lower())
+                ):
+                    corrected_tokens.append(suggestion)
+                    changed = True
+                    continue
+            corrected_tokens.append(tok)
+
+        if changed:
+            candidate = " ".join(corrected_tokens)
+            self.suggested_query = candidate
+            self.did_you_mean_button.setText(
+                f"هل تقصد: {candidate}؟   |   Did you mean: {candidate}?"
+            )
+            self.did_you_mean_banner.setVisible(True)
+        else:
+            self.suggested_query = None
+            self.did_you_mean_banner.setVisible(False)
+
+    def _apply_did_you_mean(self) -> None:
+        """Accept the suggested query correction and trigger a new search."""
+        if not self.suggested_query:
+            return
+        corrected = self.suggested_query
+        self.did_you_mean_banner.setVisible(False)
+        self.query_input.setText(corrected)
+        self.trigger_search(corrected)
+
+    # ------------------------------------------------------------------ #
+    # Search & Rocchio Worker Dispatch
+    # ------------------------------------------------------------------ #
+    def _on_model_or_weight_changed(self) -> None:
+        if self._last_query:
+            self.trigger_search(self._last_query)
+
+    def trigger_search(self, query: str | None = None) -> None:
+        """Dispatch ``engine.run_query`` asynchronously on ``QThreadPool``."""
+        if query is not None and not isinstance(query, bool):
+            active_query = query
+        else:
+            active_query = self.query_input.text()
+
+        cleaned = active_query.strip()
+        self._request_seq += 1
+        request_id = self._request_seq
+
+        if not cleaned or self.index is None:
+            self._last_query = cleaned
+            self._unfiltered_results = []
+            self.suggested_query = None
+            self.did_you_mean_banner.setVisible(False)
+            self._render_results([])
+            self.status_label.setText("Enter a query to search / أدخل عبارة للبحث")
+            return
+
+        if cleaned != self._last_query:
+            self._feedback_map.clear()
+            self._rocchio_deltas.clear()
+            self._sync_feedback_buttons()
+
+        self._last_query = cleaned
+        self._last_dispatched_id = request_id
+        model_data = self.model_combo.currentData()
+        model: Literal["boolean", "tfidf", "bm25"] = (
+            model_data if model_data in ("boolean", "tfidf", "bm25") else "bm25"
+        )
+
+        self.status_label.setText("Searching... / جاري البحث...")
+        worker = _SearchWorker(
+            request_id=request_id,
+            query=cleaned,
+            index=self.index,
+            docs_by_id=self.docs_by_id,
+            model=model,
+            owned_doc_ids=self.owned_doc_ids,
+            beta=float(self.beta_spin.value()),
+            use_stemmer=self.stemmer_checkbox.isChecked(),
+            limit=50,
+            signals=self._worker_signals,
+        )
+        self._thread_pool.start(worker)
+
+    def trigger_rocchio_refinement(self) -> None:
+        """Dispatch ``engine.refine_with_feedback`` asynchronously on ``QThreadPool``."""
+        if not self._last_query or self.index is None or not self._feedback_map:
+            return
+
+        relevant_ids = [
+            doc_id for doc_id, is_rel in self._feedback_map.items() if is_rel is True
+        ]
+        non_relevant_ids = [
+            doc_id for doc_id, is_rel in self._feedback_map.items() if is_rel is False
+        ]
+        if not relevant_ids and not non_relevant_ids:
+            return
+
+        self._request_seq += 1
+        request_id = self._request_seq
+        self._last_dispatched_id = request_id
+        self.status_label.setText(
+            "Refining with Rocchio feedback... / جاري تحسين النتائج..."
+        )
+
+        worker = _RocchioWorker(
+            request_id=request_id,
+            query=self._last_query,
+            index=self.index,
+            docs_by_id=self.docs_by_id,
+            relevant_doc_ids=relevant_ids,
+            non_relevant_doc_ids=non_relevant_ids,
+            use_stemmer=self.stemmer_checkbox.isChecked(),
+            limit=50,
+            signals=self._worker_signals,
+        )
+        self._thread_pool.start(worker)
+
+    def wait_for_workers(self, timeout_ms: int = 3000) -> bool:
+        """Block until background QThreadPool tasks finish and deliver queued signals."""
+        done = self._thread_pool.waitForDone(timeout_ms)
+        app = QApplication.instance()
+        if app is not None:
+            deadline = QDeadlineTimer(timeout_ms)
+            QCoreApplication.sendPostedEvents()
+            app.processEvents()
+            while (
+                self._last_handled_id < self._last_dispatched_id
+                and not deadline.hasExpired()
+            ):
+                QCoreApplication.sendPostedEvents()
+                app.processEvents()
+        return done and (self._last_handled_id >= self._last_dispatched_id)
+
+    def _on_search_finished(
+        self,
+        request_id: int,
+        query: str,
+        results: list[SearchResult],
+    ) -> None:
+        self._last_handled_id = max(self._last_handled_id, request_id)
+        if request_id != self._request_seq:
+            return
+        self._unfiltered_results = list(results)
+        self._update_did_you_mean(query, self._unfiltered_results)
+        filtered = filter_results(self._unfiltered_results, self.current_filters())
+        self._render_results(filtered)
+
+    def _on_rocchio_finished(
+        self,
+        request_id: int,
+        query: str,
+        results: list[SearchResult],
+        deltas: dict[str, tuple[float, float]],
+    ) -> None:
+        self._last_handled_id = max(self._last_handled_id, request_id)
+        if request_id != self._request_seq:
+            return
+        self._rocchio_deltas = dict(deltas)
+        self._unfiltered_results = list(results)
+        self.did_you_mean_banner.setVisible(False)
+        filtered = filter_results(self._unfiltered_results, self.current_filters())
+        self._render_results(filtered)
+        self.status_label.setText(
+            f"Rocchio refined: {len(filtered)} result(s) "
+            f"({len(self._rocchio_deltas)} expanded term weights)"
+        )
+        self.rocchio_applied.emit(dict(self._rocchio_deltas))
+
+    def _on_worker_failed(self, request_id: int, error_message: str) -> None:
+        self._last_handled_id = max(self._last_handled_id, request_id)
+        if request_id != self._request_seq:
+            return
+        self.status_label.setText(f"Search error: {error_message}")
+        self.search_failed.emit(error_message)
+
+    # ------------------------------------------------------------------ #
+    # Feedback & Card Rendering
+    # ------------------------------------------------------------------ #
+    def _on_card_feedback_toggled(
+        self, doc_id: str, state: bool | None
+    ) -> None:
+        if state is None:
+            self._feedback_map.pop(doc_id, None)
+        else:
+            self._feedback_map[doc_id] = state
+        self._sync_feedback_buttons()
+
+    def _sync_feedback_buttons(self) -> None:
+        has_feedback = bool(self._feedback_map)
+        self.refine_button.setEnabled(has_feedback)
+        self.reset_feedback_button.setEnabled(has_feedback)
+
+    def reset_feedback(self) -> None:
+        """Clear relevance feedback selections and restore original search results."""
+        self._feedback_map.clear()
+        self._rocchio_deltas.clear()
+        self._sync_feedback_buttons()
+        if self._last_query:
+            self.trigger_search(self._last_query)
+
+    def rendered_doc_ids(self) -> list[str]:
+        """Return the ordered list of ``doc_id``s currently rendered as cards."""
+        return [card.doc_id for card in self.cards]
+
+    def _render_results(self, results: list[SearchResult]) -> None:
+        self.current_results = list(results)
+
+        for card in self.cards:
+            self.results_layout.removeWidget(card)
+            card.deleteLater()
+        self.cards.clear()
+
+        for res in self.current_results:
+            card = ProcedureCard(
+                res,
+                feedback_state=self._feedback_map.get(res.doc.doc_id),
+                parent=self.cards_container,
+            )
+            card.feedback_toggled.connect(self._on_card_feedback_toggled)
+            card.prerequisites_clicked.connect(self.procedure_selected.emit)
+            # Insert above the trailing stretch item
+            insert_pos = max(0, self.results_layout.count() - 1)
+            self.results_layout.insertWidget(insert_pos, card)
+            self.cards.append(card)
+
+        total_unfiltered = len(self._unfiltered_results)
+        shown = len(self.current_results)
+        if total_unfiltered == shown:
+            self.status_label.setText(f"{shown} result(s) / {shown} نتيجة")
+        else:
+            self.status_label.setText(
+                f"Showing {shown} of {total_unfiltered} result(s) (filtered)"
+            )
+        self.results_updated.emit(list(self.current_results))
