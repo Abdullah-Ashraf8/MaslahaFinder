@@ -1,0 +1,1450 @@
+[
+  {
+    "doc_id": "proc_birth_cert_computerized",
+    "title_ar": "استخراج شهادة ميلاد مميكنة",
+    "title_en": "Computerized Birth Certificate Issuance",
+    "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 1,
+    "fee_egp": 39.0,
+    "required_doc_ids": ["doc_old_paper_birth_record", "doc_fee_receipt"],
+    "steps": [
+      "التوجه إلى أقرب سجل مدني مميكن أو ماكينة الأحوال المدنية الذكية أو الدخول إلى بوابة مصر الرقمية.",
+      "تقديم بيانات قيد الميلاد (الاسم الرباعي، اسم الأم، تاريخ ومحل الميلاد) أو صورة شهادة الميلاد الورقية.",
+      "سداد الرسوم المقررة واستلام شهادة الميلاد المميكنة في نفس اليوم أو عبر البريد."
+    ],
+    "fees_and_time": "39 جنيه مصري للإصدار الأول أو 19 جنيه للإصدارات التالية؛ الاستلام فوري بالسجل المدني أو خلال 3 أيام عبر البريد.",
+    "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994 ولائحته التنفيذية",
+    "source_url": "https://cso.moi.gov.eg/",
+    "last_verified": "2026-11-25"
+  },
+  {
+    "doc_id": "proc_national_id_first",
+    "title_ar": "استخراج بطاقة الرقم القومي لأول مرة",
+    "title_en": "First-Time National ID Card Issuance",
+    "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
+    "channel": "In-Person",
+    "processing_days": 15,
+    "fee_egp": 50.0,
+    "required_doc_ids": [
+      "doc_birth_cert_computerized",
+      "doc_national_id_form",
+      "doc_guardian_id_copy",
+      "doc_residence_proof"
+    ],
+    "steps": [
+      "شراء استمارة بطاقة الرقم القومي (عادية أو عاجلة أو VIP) من السجل المدني أو مكاتب البريد.",
+      "إرفاق أصل شهادة الميلاد المميكنة وإثبات محل الإقامة وصورة بطاقة الضامن (الأب أو أحد الأقارب حتى الدرجة الرابعة).",
+      "حضور الضامن مع الطالب البالغ 15 عاماً فأكثر أمام موظف السجل المدني للتصوير وأخذ البصمة البيومترية.",
+      "استلام البطاقة من السجل المدني وفق نوع الاستمارة المختارة."
+    ],
+    "fees_and_time": "50 جنيه للاستمارة العادية (15 يوماً)، 125 جنيه للعاجلة (3 أيام)، 175 جنيه للمميزة VIP (24 ساعة).",
+    "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994 وتعديلاته",
+    "source_url": "https://cso.moi.gov.eg/",
+    "last_verified": "2026-11-25"
+  },
+  {
+    "doc_id": "proc_national_id_renew",
+    "title_ar": "تجديد أو استخراج بدل فاقد بطاقة الرقم القومي",
+    "title_en": "National ID Card Renewal or Replacement",
+    "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 7,
+    "fee_egp": 50.0,
+    "required_doc_ids": [
+      "doc_old_national_id",
+      "doc_national_id_form",
+      "doc_residence_proof"
+    ],
+    "steps": [
+      "شراء استمارة تجديد بطاقة الرقم القومي أو التقديم إلكترونياً عبر بوابة مصر الرقمية في حالة عدم تغيير البيانات.",
+      "إرفاق البطاقة المنتهية أو التالفة (أو محضر الفقد في حالة الضياع) وإثبات محل الإقامة عند تعديل العنوان.",
+      "التصوير بالسجل المدني واستلام البطاقة الجديدة في الموعد المحدد."
+    ],
+    "fees_and_time": "50 جنيه للاستمارة العادية (استلام خلال 7 إلى 15 يوماً) أو 175 جنيه للمستعجلة.",
+    "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-26"
+  },
+  {
+    "doc_id": "proc_uni_enrollment_cert",
+    "title_ar": "استخراج شهادة قيد جامعي معتمدة",
+    "title_en": "University Enrollment Certificate Issuance",
+    "authority": "إدارة شؤون الطلاب - الجامعات الحكومية المصرية",
+    "channel": "In-Person / University Portal",
+    "processing_days": 2,
+    "fee_egp": 35.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_uni_id_card",
+      "doc_tuition_receipt"
+    ],
+    "steps": [
+      "التوجه إلى شباك شؤون الطلاب بالكلية وتقديم طلب استخراج شهادة قيد وتحديد الجهة الموجه إليها (التجنيد، التأمينات، السفارة).",
+      "تقديم صورة بطاقة الرقم القومي وكارنيه الكلية وإيصال سداد المصروفات الدراسية للعام الحالي.",
+      "سداد رسوم الشهادة بخزينة الكلية واعتمادها بختم شعار الجمهورية واستلامها."
+    ],
+    "fees_and_time": "35 جنيه مصري للشهادة باللغة العربية؛ الاستلام خلال يومي عمل.",
+    "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 ولائحته التنفيذية",
+    "source_url": "https://cu.edu.eg/",
+    "last_verified": "2026-11-20"
+  },
+  {
+    "doc_id": "proc_military_postpone_study",
+    "title_ar": "تأجيل التجنيد للطلاب المقيدين بالجامعات",
+    "title_en": "Military Service Postponement for University Students",
+    "authority": "إدارة التجنيد والتعبئة - وزارة الدفاع",
+    "channel": "In-Person",
+    "processing_days": 5,
+    "fee_egp": 40.0,
+    "required_doc_ids": [
+      "doc_enrollment_cert",
+      "doc_national_id",
+      "doc_military_6gond_card",
+      "doc_military_2gond_form",
+      "doc_personal_photos"
+    ],
+    "steps": [
+      "استيفاء نموذج 2 جند من مكتب التجنيد التابع لقسم الشرطة أو إدارة شؤون الطلاب بالكلية.",
+      "إرفاق بطاقة 6 جند وشهادة القيد الجامعي المعتمدة وصورة بطاقة الرقم القومي وصورتين شخصيتين.",
+      "تسليم الملف لإدارة شؤون الطلاب بالكلية لإرساله إلى منطقة التجنيد والتعبئة المختصة.",
+      "استلام قرار تأجيل التجنيد للدراسة حتى بلوغ سن 28 عاماً أو التخرج."
+    ],
+    "fees_and_time": "40 جنيه مصري رسوم نماذج ودمغات التجنيد؛ الإنجاز خلال 5 أيام عمل.",
+    "legal_basis": "قانون الخدمة العسكرية والوطنية رقم 127 لسنة 1980",
+    "source_url": "https://tagneed.mod.gov.eg/",
+    "last_verified": "2026-11-28"
+  },
+  {
+    "doc_id": "proc_uni_graduation_cert",
+    "title_ar": "استخراج شهادة التخرج الجامعية المؤقتة",
+    "title_en": "Provisional University Graduation Certificate Issuance",
+    "authority": "إدارة شؤون الخريجين - الجامعات الحكومية المصرية",
+    "channel": "In-Person",
+    "processing_days": 7,
+    "fee_egp": 150.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_clearance_form",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "استيفاء توقيعات استمارة إخلاء الطرف من المكتبة ورعاية الشباب وشؤون الطلاب والمدينة الجامعية.",
+      "تقديم صورة بطاقة الرقم القومي وإيصال سداد رسوم الشهادة إلى إدارة شؤون الخريجين بالكلية.",
+      "مراجعة البيانات الشخصية واعتماد الشهادة بختم شعار الجمهورية واستلامها."
+    ],
+    "fees_and_time": "150 جنيه مصري؛ الاستلام خلال 7 أيام عمل من اعتماد نتيجة البكالوريوس أو الليسانس.",
+    "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 ولائحته التنفيذية",
+    "source_url": "https://cu.edu.eg/",
+    "last_verified": "2026-11-20"
+  },
+  {
+    "doc_id": "proc_uni_transcript",
+    "title_ar": "استخراج بيان درجات وتقديرات جامعي",
+    "title_en": "Official University Academic Transcript Issuance",
+    "authority": "إدارة شؤون الطلاب والخريجين - الجامعات الحكومية المصرية",
+    "channel": "In-Person",
+    "processing_days": 5,
+    "fee_egp": 100.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_uni_id_card",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "تقديم طلب استخراج بيان درجات بجميع الفرق الدراسية إلى إدارة شؤون الطلاب أو الخريجين.",
+      "إرفاق صورة بطاقة الرقم القومي والبطاقة الجامعية وإيصال سداد الرسوم المقررة.",
+      "مراجعة درجات المقررات الدراسية واعتماد البيان بختم الكلية والجامعة."
+    ],
+    "fees_and_time": "100 جنيه مصري للنسخة العربية؛ الاستلام خلال 5 أيام عمل.",
+    "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972",
+    "source_url": "https://cu.edu.eg/",
+    "last_verified": "2026-11-20"
+  },
+  {
+    "doc_id": "proc_criminal_record",
+    "title_ar": "استخراج صحيفة الحالة الجنائية (فيش وتشبيه)",
+    "title_en": "Criminal Record Certificate (Fish wa Tashbeeh)",
+    "authority": "الإدارة العامة لتحقيق الأدلة الجنائية - وزارة الداخلية",
+    "channel": "In-Person / MOI Portal",
+    "processing_days": 1,
+    "fee_egp": 70.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_personal_photos",
+      "doc_fish_form"
+    ],
+    "steps": [
+      "التوجه إلى وحدة الأدلة الجنائية بقسم الشرطة التابع لمحل الإقامة أو مولات الأحوال المدنية أو التقديم عبر موقع وزارة الداخلية.",
+      "شراء استمارة صحيفة الحالة الجنائية وتقديم أصل بطاقة الرقم القومي السارية وصورة شخصية.",
+      "رفع البصمات العشرية إلكترونياً وتحديد الجهة الموجه إليها الفيش.",
+      "استلام الصحيفة في نفس اليوم (عاجل) أو خلال 24 ساعة."
+    ],
+    "fees_and_time": "70 جنيه مصري للاستمارة العاجلة و100 جنيه للمميزة؛ الاستلام خلال 24 ساعة.",
+    "legal_basis": "قرار وزير الداخلية المنظم لإصدار صحف الحالة الجنائية",
+    "source_url": "https://moi.gov.eg/",
+    "last_verified": "2026-11-27"
+  },
+  {
+    "doc_id": "proc_passport_first",
+    "title_ar": "استخراج جواز سفر مصري مميكن لأول مرة",
+    "title_en": "First-Time Egyptian Machine-Readable Passport Issuance",
+    "authority": "الإدارة العامة للجوازات والهجرة والجنسية - وزارة الداخلية",
+    "channel": "In-Person",
+    "processing_days": 7,
+    "fee_egp": 1110.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_military_postpone_cert",
+      "doc_graduation_cert",
+      "doc_personal_photos",
+      "doc_passport_form_29"
+    ],
+    "steps": [
+      "التوجه إلى قسم الجوازات المختص حسب محل الإقامة المدون ببطاقة الرقم القومي.",
+      "سحب استمارة طلب جواز سفر (نموذج 29 جوازات) مجاناً وتدوين البيانات باللغتين العربية والإنجليزية.",
+      "تقديم أصل بطاقة الرقم القومي السارية، شهادة الموقف من التجنيد، المؤهل الدراسي، و3 صور شخصية حديثة بخلفية بيضاء.",
+      "سداد الرسوم المقررة واستلام جواز السفر خلال 7 أيام (أو 24 ساعة للجواز المستعجل)."
+    ],
+    "fees_and_time": "1110 جنيه مصري للجواز العادي (7 أيام) أو 1450 جنيه للجواز المستعجل (24 ساعة).",
+    "legal_basis": "القانون رقم 97 لسنة 1959 بشأن جوازات السفر وتعديلاته",
+    "source_url": "https://enp.moi.gov.eg/",
+    "last_verified": "2026-11-29"
+  },
+  {
+    "doc_id": "proc_marriage_cert_computerized",
+    "title_ar": "استخراج وثيقة زواج مميكنة",
+    "title_en": "Computerized Marriage Certificate Issuance",
+    "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 1,
+    "fee_egp": 65.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_old_marriage_contract",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "التوجه إلى السجل المدني المميكن أو الدخول إلى بوابة مصر الرقمية.",
+      "تقديم بطاقة الرقم القومي السارية وصورة وثيقة الزواج الورقية المسجلة بالمحكمة.",
+      "سداد الرسوم المقررة واستلام وثيقة الزواج المميكنة فوراً."
+    ],
+    "fees_and_time": "65 جنيه مصري؛ الاستلام فوري بالسجل المدني أو خلال 3 أيام عبر البريد.",
+    "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994",
+    "source_url": "https://cso.moi.gov.eg/",
+    "last_verified": "2026-11-24"
+  },
+  {
+    "doc_id": "proc_family_record",
+    "title_ar": "استخراج قيد عائلي مميكن",
+    "title_en": "Computerized Family Record Issuance",
+    "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 3,
+    "fee_egp": 65.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_marriage_cert_computerized",
+      "doc_birth_cert_computerized",
+      "doc_family_record_form"
+    ],
+    "steps": [
+      "شراء نموذج 40 طلب قيد عائلي من السجل المدني أو تقديم الطلب إلكترونياً عبر بوابة مصر الرقمية.",
+      "إرفاق صورة بطاقة الرقم القومي السارية، وثيقة الزواج المميكنة، وشهادات الميلاد المميكنة لجميع أفراد الأسرة.",
+      "مراجعة قاعدة بيانات الأحوال المدنية واستلام القيد العائلي المميكن خلال 3 أيام عمل."
+    ],
+    "fees_and_time": "65 جنيه مصري؛ الاستلام خلال 3 أيام عمل.",
+    "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-26"
+  },
+  {
+    "doc_id": "proc_driving_license_private",
+    "title_ar": "استخراج رخصة قيادة سيارة خاصة لأول مرة",
+    "title_en": "First-Time Private Car Driving License Issuance",
+    "authority": "الإدارة العامة للمرور - وزارة الداخلية",
+    "channel": "In-Person",
+    "processing_days": 3,
+    "fee_egp": 1150.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_criminal_record",
+      "doc_graduation_cert",
+      "doc_medical_fitness_cert",
+      "doc_personal_photos",
+      "doc_traffic_form_256"
+    ],
+    "steps": [
+      "التوجه إلى وحدة المرور التابع لها محل الإقامة المدون ببطاقة الرقم القومي لمن أتم 18 عاماً.",
+      "شراء نموذج 256 مرور وتقديم صورة المؤهل الدراسي وصحيفة الحالة الجنائية و4 صور شخصية.",
+      "إجراء الكشف الطبي للنظر والباطنة وفصيلة الدم داخل وحدة المرور.",
+      "اجتياز الاختبار النظري للإشارات والاختبار العملي للقيادة وسداد الضرائب والرسوم واستلام الرخصة."
+    ],
+    "fees_and_time": "1150 جنيه مصري شاملة الضريبة والتأمين الإجباري والكشف الطبي؛ الاستلام خلال 3 أيام.",
+    "legal_basis": "قانون المرور رقم 66 لسنة 1973 وتعديلاته",
+    "source_url": "https://traffic.moi.gov.eg/",
+    "last_verified": "2026-11-23"
+  },
+  {
+    "doc_id": "proc_tax_card_new",
+    "title_ar": "استخراج بطاقة ضريبية مميكنة لأول مرة",
+    "title_en": "First-Time Electronic Tax Card Issuance",
+    "authority": "مصلحة الضرائب المصرية - وزارة المالية",
+    "channel": "In-Person / ETA Portal",
+    "processing_days": 5,
+    "fee_egp": 0.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_lease_or_ownership_deed",
+      "doc_utility_bill",
+      "doc_tax_application_form"
+    ],
+    "steps": [
+      "التوجه إلى مأمورية الضرائب المختصة بمقر النشاط وتقديم طلب فتح ملف ضريبي.",
+      "إرفاق صورة بطاقة الرقم القومي السارية، عقد إيجار موثق أو سند ملكية المقر، وإيصال مرافق حديث.",
+      "إجراء المعاينة الميدانية لمقر النشاط وإصدار رقم التسجيل الضريبي والبطاقة الضريبية المميكنة مجاناً."
+    ],
+    "fees_and_time": "مجانية بدون رسوم حكومية؛ تصدر البطاقة الضريبية خلال 5 أيام عمل.",
+    "legal_basis": "قانون الإجراءات الضريبية الموحد رقم 206 لسنة 2020",
+    "source_url": "https://www.eta.gov.eg/",
+    "last_verified": "2026-11-22"
+  },
+  {
+    "doc_id": "proc_chamber_commerce_license",
+    "title_ar": "استخراج شهادة مزاولة التجارة من الغرفة التجارية",
+    "title_en": "Chamber of Commerce Practice Certificate Issuance",
+    "authority": "الاتحاد العام للغرف التجارية المصرية",
+    "channel": "In-Person",
+    "processing_days": 2,
+    "fee_egp": 250.0,
+    "required_doc_ids": [
+      "doc_tax_card",
+      "doc_national_id",
+      "doc_lease_or_ownership_deed",
+      "doc_utility_bill"
+    ],
+    "steps": [
+      "التوجه إلى مقر الغرفة التجارية بالمحافظة التابع لها مقر النشاط التجاري.",
+      "تقديم البطاقة الضريبية المميكنة وبطاقة الرقم القومي وعقد إيجار أو ملكية المقر وإيصال المرافق.",
+      "سداد رسوم الاشتراك السنوي واستلام شهادة مزاولة التجارة الموجهة للسجل التجاري."
+    ],
+    "fees_and_time": "250 جنيه مصري (تتفاوت حسب رأس المال)؛ الاستلام خلال يومي عمل.",
+    "legal_basis": "قانون الغرف التجارية رقم 189 لسنة 1951 وتعديلاته",
+    "source_url": "https://www.fedcoc.org.eg/",
+    "last_verified": "2026-11-21"
+  },
+  {
+    "doc_id": "proc_commercial_register",
+    "title_ar": "استخراج سجل تجاري لمنشأة فردية",
+    "title_en": "Commercial Register Issuance for Sole Proprietorship",
+    "authority": "جهاز تنمية التجارة الداخلية - وزارة التموين والتجارة الداخلية",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 3,
+    "fee_egp": 300.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_tax_card",
+      "doc_chamber_commerce_cert",
+      "doc_lease_or_ownership_deed"
+    ],
+    "steps": [
+      "التوجه إلى مكتب السجل التجاري بالغرفة التجارية أو حجز موعد عبر بوابة مصر الرقمية.",
+      "تقديم شهادة مزاولة التجارة، البطاقة الضريبية، بطاقة الرقم القومي، وعقد إيجار أو ملكية المقر.",
+      "سداد رسوم القيد واستخراج مستخرج رسمي من السجل التجاري خلال 3 أيام عمل."
+    ],
+    "fees_and_time": "300 جنيه مصري شاملة رسوم القيد والمستخرج الرسمي؛ الاستلام خلال 3 أيام عمل.",
+    "legal_basis": "قانون السجل التجاري رقم 34 لسنة 1976",
+    "source_url": "https://www.itda.gov.eg/",
+    "last_verified": "2026-11-21"
+  },
+
+  {
+    "doc_id": "proc_passport_renew",
+    "title_ar": "تجديد جواز سفر مصري مميكن",
+    "title_en": "Egyptian Machine-Readable Passport Renewal",
+    "authority": "الإدارة العامة للجوازات والهجرة والجنسية - وزارة الداخلية",
+    "channel": "In-Person",
+    "processing_days": 7,
+    "fee_egp": 1110.0,
+    "required_doc_ids": [
+      "doc_passport",
+      "doc_national_id",
+      "doc_personal_photos",
+      "doc_passport_form_29"
+    ],
+    "steps": [
+      "التوجه إلى قسم الجوازات المختص حسب محل الإقامة المدون ببطاقة الرقم القومي.",
+      "استيفاء استمارة طلب جواز سفر (نموذج 29 جوازات) مجاناً وتقديم جواز السفر السابق للاطلاع والإلغاء.",
+      "تقديم أصل بطاقة الرقم القومي السارية و3 صور شخصية حديثة بخلفية بيضاء مقاس 4×6.",
+      "سداد الرسوم المقررة واستلام جواز السفر المجدد خلال 7 أيام (أو 24 ساعة للجواز المستعجل)."
+    ],
+    "fees_and_time": "1110 جنيه مصري للجواز العادي (7 أيام) أو 1450 جنيه للجواز المستعجل (24 ساعة).",
+    "legal_basis": "القانون رقم 97 لسنة 1959 بشأن جوازات السفر وتعديلاته",
+    "source_url": "https://enp.moi.gov.eg/",
+    "last_verified": "2026-11-29"
+  },
+  {
+    "doc_id": "proc_passport_lost_replacement",
+    "title_ar": "استخراج جواز سفر مصري بدل فاقد أو تالف",
+    "title_en": "Lost or Damaged Egyptian Passport Replacement",
+    "authority": "الإدارة العامة للجوازات والهجرة والجنسية - وزارة الداخلية",
+    "channel": "In-Person",
+    "processing_days": 10,
+    "fee_egp": 1450.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_police_loss_report",
+      "doc_military_postpone_cert",
+      "doc_personal_photos",
+      "doc_passport_form_29"
+    ],
+    "steps": [
+      "تحرير محضر شرطة بفقد جواز السفر في القسم التابع لمحل الإقامة أو تقديم الجواز التالف.",
+      "التوجه إلى الإدارة العامة للجوازات أو القسم المختص وتعبئة نموذج 29 جوازات.",
+      "تقديم أصل بطاقة الرقم القومي السارية، محضر الفقد، مستند الموقف من التجنيد، و3 صور شخصية بخلفية بيضاء.",
+      "سداد رسوم بدل الفاقد واستلام جواز السفر الجديد بعد استكمال الفحص الأمني."
+    ],
+    "fees_and_time": "1450 جنيه مصري شاملة رسوم بدل الفاقد؛ الاستلام خلال 7 إلى 10 أيام عمل.",
+    "legal_basis": "القانون رقم 97 لسنة 1959 بشأن جوازات السفر والقرارات الوزارية المنظمة",
+    "source_url": "https://enp.moi.gov.eg/",
+    "last_verified": "2026-11-29"
+  },
+  {
+    "doc_id": "proc_mofa_doc_authentication",
+    "title_ar": "تصديق المستندات والشهادات الدراسية بوزارة الخارجية",
+    "title_en": "Ministry of Foreign Affairs (MOFA) Document Authentication",
+    "authority": "مكاتب التصديقات والخدمات القنصلية - وزارة الخارجية المصرية",
+    "channel": "In-Person",
+    "processing_days": 1,
+    "fee_egp": 65.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_graduation_cert",
+      "doc_academic_transcript",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "التأكد من اعتماد أصل الشهادة أو المستند مسبقاً من أمين عام الجامعة أو الجهة الحكومية المختصة.",
+      "التوجه إلى أحد مكاتب تصديقات وزارة الخارجية وتقديم أصل المستند وبطاقة الرقم القومي.",
+      "سداد رسم التصديق المقرر لكل خاتم ووضع طابع التصديق القنصلي واستلام المستند في نفس اليوم."
+    ],
+    "fees_and_time": "65 جنيه مصري لكل مستند؛ التصديق فوري في نفس اليوم خلال ساعات العمل الرسمية.",
+    "legal_basis": "لائحة الرسوم القنصلية والتصديقات بوزارة الخارجية المصرية",
+    "source_url": "https://www.mfa.gov.eg/",
+    "last_verified": "2026-11-25"
+  },
+  {
+    "doc_id": "proc_military_travel_permit",
+    "title_ar": "استخراج إذن سفر من إدارة التجنيد والتعبئة",
+    "title_en": "Military Service Travel Permit Issuance",
+    "authority": "إدارة التجنيد والتعبئة - وزارة الدفاع",
+    "channel": "In-Person / Tagneed Portal",
+    "processing_days": 2,
+    "fee_egp": 60.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_military_postpone_cert",
+      "doc_enrollment_cert",
+      "doc_passport",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "تسجيل طلب استخراج تصريح بالإذن للسفر إلكترونياً عبر موقع إدارة التجنيد والتعبئة أو التوجه لمنطقة التجنيد.",
+      "إرفاق صورة بطاقة الرقم القومي السارية، شهادة تأجيل التجنيد، شهادة القيد الجامعي، وصورة جواز السفر.",
+      "سداد الرسوم المقررة واستلام تصريح السفر إلكترونياً أو ورقياً قبل موعد السفر."
+    ],
+    "fees_and_time": "60 جنيه مصري؛ يصدر الإذن خلال 24 إلى 48 ساعة عمل.",
+    "legal_basis": "قانون الخدمة العسكرية والوطنية رقم 127 لسنة 1980",
+    "source_url": "https://tagneed.mod.gov.eg/",
+    "last_verified": "2026-11-28"
+  },
+  {
+    "doc_id": "proc_military_exemption_cert",
+    "title_ar": "استخراج شهادة الإعفاء من الخدمة العسكرية (نهائي أو مؤقت)",
+    "title_en": "Military Service Exemption Certificate Issuance",
+    "authority": "إدارة التجنيد والتعبئة - وزارة الدفاع",
+    "channel": "In-Person / Tagneed Portal",
+    "processing_days": 5,
+    "fee_egp": 85.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_birth_cert_computerized",
+      "doc_family_record",
+      "doc_military_6gond_card",
+      "doc_personal_photos"
+    ],
+    "steps": [
+      "تجهيز القيد العائلي المميكن وشهادات الميلاد المميكنة للأب والإخوة لإثبات سبب الإعفاء العائلي.",
+      "التقدم إلى منطقة التجنيد والتعبئة المختصة ببطاقة الرقم القومي وبطاقة 6 جند والصور الشخصية.",
+      "مراجعة لجنة التجنيد للمستندات وإصدار شهادة الإعفاء المؤقت أو النهائي المصغرة والمميكنة."
+    ],
+    "fees_and_time": "85 جنيه مصري؛ الاستلام خلال 3 إلى 5 أيام عمل من تاريخ تقديم الملف.",
+    "legal_basis": "قانون الخدمة العسكرية والوطنية رقم 127 لسنة 1980 وتعديلاته",
+    "source_url": "https://tagneed.mod.gov.eg/",
+    "last_verified": "2026-11-28"
+  },
+  {
+    "doc_id": "proc_driving_license_renew",
+    "title_ar": "تجديد رخصة قيادة سيارة خاصة",
+    "title_en": "Private Car Driving License Renewal",
+    "authority": "الإدارة العامة للمرور - وزارة الداخلية",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 1,
+    "fee_egp": 615.0,
+    "required_doc_ids": [
+      "doc_driving_license_private",
+      "doc_national_id",
+      "doc_medical_fitness_cert",
+      "doc_personal_photos",
+      "doc_traffic_form_256"
+    ],
+    "steps": [
+      "سداد المخالفات المرورية واستخراج شهادة براءة الذمة إلكترونياً عبر بوابة مصر الرقمية أو نيابة المرور.",
+      "إجراء الكشف الطبي للنظر والباطنة واستيفاء نموذج 256 مرور بوحدة المرور المختصة.",
+      "تقديم الرخصة السابقة وبطاقة الرقم القومي السارية وسداد الضرائب واستلام الرخصة المجددة في نفس اليوم."
+    ],
+    "fees_and_time": "615 جنيه مصري شاملة الضريبة والتأمين والكشف الطبي؛ الاستلام في نفس اليوم.",
+    "legal_basis": "قانون المرور رقم 66 لسنة 1973 ولائحته التنفيذية",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-26"
+  },
+  {
+    "doc_id": "proc_international_driving_permit",
+    "title_ar": "استخراج رخصة قيادة دولية معتمدة",
+    "title_en": "International Driving Permit (IDP) Issuance",
+    "authority": "نادي السيارات والرحلات المصري بالتنسيق مع الإدارة العامة للمرور",
+    "channel": "In-Person",
+    "processing_days": 1,
+    "fee_egp": 500.0,
+    "required_doc_ids": [
+      "doc_driving_license_private",
+      "doc_national_id",
+      "doc_passport",
+      "doc_personal_photos"
+    ],
+    "steps": [
+      "التأكد من سريان رخصة القيادة المصرية الخاصة لمدة لا تقل عن عام.",
+      "التوجه إلى مقر نادي السيارات والرحلات المصري بالقاهرة أو الإسكندرية وتقديم الرخصة وجواز السفر وبطاقة الرقم القومي.",
+      "تسليم صورتين شخصيتين وسداد الرسوم المقررة واستلام كتيب الرخصة الدولية في نفس اليوم."
+    ],
+    "fees_and_time": "500 جنيه مصري صالحة لمدة عام واحد؛ الاستلام فوري في نفس اليوم.",
+    "legal_basis": "اتفاقية فيينا لحركة المرور على الطرق وقانون المرور المصري رقم 66 لسنة 1973",
+    "source_url": "https://traffic.moi.gov.eg/",
+    "last_verified": "2026-11-23"
+  },
+  {
+    "doc_id": "proc_death_cert_computerized",
+    "title_ar": "استخراج شهادة وفاة مميكنة",
+    "title_en": "Computerized Death Certificate Issuance",
+    "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 1,
+    "fee_egp": 39.0,
+    "required_doc_ids": ["doc_national_id", "doc_fee_receipt"],
+    "steps": [
+      "التوجه إلى أقرب سجل مدني مميكن أو الدخول إلى بوابة مصر الرقمية.",
+      "تقديم بطاقة الرقم القومي السارية لمقدم الطلب (أحد أقارب المتوفى حتى الدرجة الثالثة) وبيانات المتوفى.",
+      "سداد الرسوم المقررة واستلام شهادة الوفاة المميكنة فوراً بالسجل المدني أو عبر البريد."
+    ],
+    "fees_and_time": "39 جنيه مصري للإصدار المميكن؛ الاستلام فوري بالسجل المدني أو خلال 3 أيام عبر البريد.",
+    "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-26"
+  },
+  {
+    "doc_id": "proc_power_of_attorney_general",
+    "title_ar": "تحرير توكيل رسمي عام أو خاص بالشهر العقاري",
+    "title_en": "Official General or Special Power of Attorney Notarization",
+    "authority": "مصلحة الشهر العقاري والتوثيق - وزارة العدل",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 1,
+    "fee_egp": 46.0,
+    "required_doc_ids": ["doc_national_id", "doc_fee_receipt"],
+    "steps": [
+      "حجز موعد مسبق عبر بوابة مصر الرقمية أو التوجه إلى أحد فروع التوثيق المميكنة بالشهر العقاري.",
+      "تقديم أصل بطاقة الرقم القومي السارية للموكل وبيانات الوكيل كاملة (الاسم والرقم القومي والصفة).",
+      "مراجعة صيغة التوكيل على شاشة الموثق والتوقيع في الدفتر وسداد الرسوم واستلام أصل التوكيل الموثق."
+    ],
+    "fees_and_time": "46 جنيه مصري للتوكيل العام أو الخاص؛ يتم التوثيق والاستلام في نفس الجلسة.",
+    "legal_basis": "قانون التوثيق رقم 68 لسنة 1947 وتعديلاته",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-27"
+  },
+  {
+    "doc_id": "proc_uni_inter_transfer",
+    "title_ar": "التحويل ونقل القيد بين الكليات والجامعات الحكومية",
+    "title_en": "Inter-University and Faculty Student Transfer",
+    "authority": "المجلس الأعلى للجامعات وإدارات شؤون الطلاب بالجامعات الحكومية",
+    "channel": "In-Person / University Portal",
+    "processing_days": 14,
+    "fee_egp": 250.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_high_school_cert",
+      "doc_enrollment_cert",
+      "doc_academic_transcript",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "تقديم طلب التحويل الإلكتروني أو الورقي خلال الفترة المعلنة قبل بدء العام الجامعي وفق قواعد التوزيع الجغرافي.",
+      "إرفاق بيان حالة دراسية وبيان درجات معتمد من الكلية المحول منها وصورة الثانوية العامة وبطاقة الرقم القومي.",
+      "مراجعة المقاصة العلمية للمقررات الدراسية وسداد رسوم التحويل واستكمال إجراءات القيد بالكلية الجديدة."
+    ],
+    "fees_and_time": "250 جنيه مصري رسوم طلب التحويل والمقاصة العلمية؛ البت في الطلب خلال 14 يوماً.",
+    "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 وقرارات المجلس الأعلى للجامعات",
+    "source_url": "https://scu.eg/",
+    "last_verified": "2026-11-20"
+  },
+  {
+    "doc_id": "proc_uni_postgrad_enrollment",
+    "title_ar": "التقديم والقيد بالدراسات العليا (دبلوم أو ماجستير)",
+    "title_en": "Postgraduate Studies Enrollment (Diploma or Master's Degree)",
+    "authority": "إدارة الدراسات العليا والبحوث - الجامعات الحكومية المصرية",
+    "channel": "In-Person / University Portal",
+    "processing_days": 15,
+    "fee_egp": 300.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_birth_cert_computerized",
+      "doc_graduation_cert",
+      "doc_academic_transcript",
+      "doc_military_postpone_cert",
+      "doc_personal_photos",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "تسجيل بيانات التقدم إلكترونياً على منظومة الدراسات العليا بالكلية خلال مواعيد التقديم المعلنة.",
+      "تقديم أصل شهادة البكالوريوس وبيان التقديرات وشهادة الميلاد المميكنة والموقف من التجنيد وصورة البطاقة.",
+      "اعتماد القيد من مجلس القسم ومجلس الكلية وسداد المصروفات الدراسية المقررة للساعات المعتمدة."
+    ],
+    "fees_and_time": "300 جنيه مصري رسوم فتح ملف التقديم (بخلاف مصروفات الساعات المعتمدة)؛ البت خلال 15 يوماً.",
+    "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 واللائحة الداخلية للدراسات العليا",
+    "source_url": "https://cu.edu.eg/",
+    "last_verified": "2026-11-20"
+  },
+  {
+    "doc_id": "proc_social_insurance_printout",
+    "title_ar": "استخراج برنت تأميني (بيان مدد الاشتراك في التأمينات)",
+    "title_en": "Social Insurance Contribution Statement (Insurance Printout)",
+    "authority": "الهيئة القومية للتأمين الاجتماعي",
+    "channel": "In-Person / NOSI Portal",
+    "processing_days": 1,
+    "fee_egp": 0.0,
+    "required_doc_ids": ["doc_national_id", "doc_birth_cert_computerized"],
+    "steps": [
+      "التوجه إلى أقرب مكتب تأمينات اجتماعية تابع لمحل السكن أو الاستعلام عبر موقع الهيئة القومية للتأمين الاجتماعي.",
+      "تقديم أصل بطاقة الرقم القومي السارية وشهادة الميلاد المميكنة عند استخراج الرقم التأميني لأول مرة.",
+      "طباعة بيان مدد الاشتراك التأميني (البرنت التأميني) واعتماده بخاتم مكتب التأمينات مجاناً في نفس اليوم."
+    ],
+    "fees_and_time": "مجاني بدون رسوم؛ يُستخرج ويُعتمد في نفس اليوم خلال دقائق.",
+    "legal_basis": "قانون التأمينات الاجتماعية والمعاشات رقم 148 لسنة 2019",
+    "source_url": "https://nosi.gov.eg/",
+    "last_verified": "2026-11-24"
+  },
+  {
+    "doc_id": "proc_ration_card_new",
+    "title_ar": "استخراج بطاقة تموين جديدة أو فصل اجتماعي",
+    "title_en": "New Ration (Supply) Card or Social Separation Issuance",
+    "authority": "وزارة التموين والتجارة الداخلية",
+    "channel": "Digital Egypt / Citizen Service Office",
+    "processing_days": 15,
+    "fee_egp": 50.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_marriage_cert_computerized",
+      "doc_birth_cert_computerized",
+      "doc_utility_bill"
+    ],
+    "steps": [
+      "الدخول إلى بوابة مصر الرقمية واختيار خدمات التموين (إصدار بطاقة تموين جديدة أو فصل نفسي).",
+      "إدخال بيانات بطاقة الرقم القومي ووثيقة الزواج المميكنة وشهادات ميلاد الأبناء وإيصال الكهرباء.",
+      "مراجعة الاستحقاق واعتماد البطاقة واستلامها من مكتب التموين التابع لمحل الإقامة خلال 15 يوماً."
+    ],
+    "fees_and_time": "50 جنيه مصري رسوم إصدار البطاقة الذكية؛ الاستلام خلال 15 يوماً.",
+    "legal_basis": "المرسوم بقانون رقم 95 لسنة 1945 والقرارات الوزارية المنظمة للبطاقات التموينية",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-26"
+  },
+  {
+    "doc_id": "proc_comprehensive_health_insurance",
+    "title_ar": "التسجيل واستخراج بطاقة التأمين الصحي الشامل للأسرة",
+    "title_en": "Comprehensive Health Insurance Family Card Registration",
+    "authority": "الهيئة العامة للتأمين الصحي الشامل",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 7,
+    "fee_egp": 0.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_family_record",
+      "doc_birth_cert_computerized",
+      "doc_residence_proof",
+      "doc_personal_photos"
+    ],
+    "steps": [
+      "التوجه إلى أقرب وحدة طب أسرة تابعة لهيئة الرعاية الصحية أو التسجيل عبر بوابة مصر الرقمية.",
+      "تقديم بطاقة الرقم القومي السارية، القيد العائلي المميكن، شهادات ميلاد الأبناء، وإثبات محل الإقامة.",
+      "إجراء الفحص الطبي الشامل للأسرة وفتح الملف الطبي العائلي واستلام بطاقة التأمين الصحي الشامل."
+    ],
+    "fees_and_time": "مجاني لفتح الملف الطبي العائلي واستخراج البطاقة؛ الاستلام خلال 7 أيام.",
+    "legal_basis": "قانون نظام التأمين الصحي الشامل رقم 2 لسنة 2018",
+    "source_url": "https://uhia.gov.eg/",
+    "last_verified": "2026-11-23"
+  },
+  {
+    "doc_id": "proc_commercial_register_renew",
+    "title_ar": "تجديد القيد أو تعديل بيانات السجل التجاري",
+    "title_en": "Commercial Register Renewal or Data Amendment",
+    "authority": "جهاز تنمية التجارة الداخلية - وزارة التموين والتجارة الداخلية",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 2,
+    "fee_egp": 200.0,
+    "required_doc_ids": [
+      "doc_commercial_register",
+      "doc_tax_card",
+      "doc_chamber_commerce_cert",
+      "doc_national_id",
+      "doc_lease_or_ownership_deed"
+    ],
+    "steps": [
+      "حجز موعد عبر بوابة مصر الرقمية أو التوجه إلى مكتب السجل التجاري المختص بالمحافظة.",
+      "تقديم أصل السجل التجاري، البطاقة الضريبية السارية، شهادة الغرفة التجارية للعام الحالي، وبطاقة الرقم القومي.",
+      "سداد رسوم التجديد أو التأشير بالتعديل واستلام مستخرج السجل التجاري المحدث خلال يومي عمل."
+    ],
+    "fees_and_time": "200 جنيه مصري شاملة رسوم التجديد والمستخرج الرسمي؛ الاستلام خلال يومي عمل.",
+    "legal_basis": "قانون السجل التجاري رقم 34 لسنة 1976 وتعديلاته",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-26"
+  },
+
+  {
+    "doc_id": "proc_uni_first_year_enrollment",
+    "title_ar": "إجراءات القيد والتقديم للطلاب الجدد بالجامعات الحكومية",
+    "title_en": "Freshman University Enrollment and Student File Submission",
+    "authority": "إدارة شؤون الطلاب - الجامعات الحكومية المصرية",
+    "channel": "In-Person / University Portal",
+    "processing_days": 3,
+    "fee_egp": 250.0,
+    "required_doc_ids": [
+      "doc_high_school_cert",
+      "doc_birth_cert_computerized",
+      "doc_national_id",
+      "doc_military_6gond_card",
+      "doc_military_2gond_form",
+      "doc_personal_photos",
+      "doc_tuition_receipt"
+    ],
+    "steps": [
+      "طباعة بطاقة الترشيح النهائية من موقع التنسيق الإلكتروني والتوجه إلى إدارة شؤون الطلاب بالكلية المرشح لها.",
+      "تسليم أصل شهادة إتمام الثانوية العامة، أصل شهادة الميلاد المميكنة، صورة بطاقة الرقم القومي، و6 صور شخصية حديثة.",
+      "تقديم بطاقة الخدمة العسكرية نموذج 6 جند واستيفاء نموذج 2 جند للطلاب الذكور لتأجيل التجنيد.",
+      "إجراء الكشف الطبي المقرر بالجامعة وسداد المصروفات الدراسية واستلام البطاقة الجامعية (الكارنيه)."
+    ],
+    "fees_and_time": "250 جنيه مصري رسوم فتح الملف والكشف الطبي (بخلاف المصروفات الدراسية)؛ يُستكمل القيد خلال 3 أيام.",
+    "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 ولائحته التنفيذية",
+    "source_url": "https://tansik.digital.gov.eg/",
+    "last_verified": "2026-11-20"
+  },
+  {
+    "doc_id": "proc_uni_excuse_deferral",
+    "title_ar": "تقديم عذر مرضي أو اجتماعي لوقف القيد أو تأجيل الامتحانات بالجامعة",
+    "title_en": "University Semester Deferral or Exam Excuse Request",
+    "authority": "إدارة شؤون الطلاب - الجامعات الحكومية المصرية",
+    "channel": "In-Person",
+    "processing_days": 7,
+    "fee_egp": 50.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_uni_id_card",
+      "doc_enrollment_cert",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "تقديم طلب رسمي إلى عميد الكلية عبر إدارة شؤون الطلاب لوقف القيد أو إثبات العذر عن دخول الامتحانات.",
+      "إرفاق صورة بطاقة الرقم القومي والكارنيه الجامعي وشهادة القيد والمستندات المؤيدة للعذر (تقرير طبي معتمد من مستشفى جامعي أو حكومي).",
+      "عرض الطلب على لجنة شؤون التعليم والطلاب ومجلس الكلية للاعتماد وإثبات حالة وقف القيد في السجل الدراسي."
+    ],
+    "fees_and_time": "50 جنيه مصري رسوم طوابع وطلب إداري؛ يصدر قرار مجلس الكلية خلال 7 أيام عمل.",
+    "legal_basis": "اللائحة التنفيذية لقانون تنظيم الجامعات رقم 49 لسنة 1972",
+    "source_url": "https://cu.edu.eg/",
+    "last_verified": "2026-11-20"
+  },
+  {
+    "doc_id": "proc_uni_grad_cert_duplicate",
+    "title_ar": "استخراج بدل فاقد شهادة التخرج الجامعية أو شهادة تخرج باللغة الإنجليزية",
+    "title_en": "Duplicate or English University Graduation Certificate Issuance",
+    "authority": "إدارة شؤون الخريجين - الجامعات الحكومية المصرية",
+    "channel": "In-Person",
+    "processing_days": 7,
+    "fee_egp": 200.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_graduation_cert",
+      "doc_police_loss_report",
+      "doc_personal_photos",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "التقدم بطلب إلى إدارة شؤون الخريجين بالكلية لاستخراج شهادة تخرج باللغة الإنجليزية أو بدل فاقد للشهادة المؤقتة.",
+      "إرفاق صورة بطاقة الرقم القومي السارية، صورتين شخصيتين، وصورة الشهادة العربية (أو محضر الفقد في حالة بدل الفاقد).",
+      "سداد الرسوم المقررة بخزينة الكلية ومطابقة الاسم باللغة الإنجليزية مع جواز السفر واعتماد الشهادة."
+    ],
+    "fees_and_time": "200 جنيه مصري للشهادة باللغة الإنجليزية أو بدل الفاقد؛ الاستلام خلال 7 أيام عمل.",
+    "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 ولائحته التنفيذية",
+    "source_url": "https://cu.edu.eg/",
+    "last_verified": "2026-11-20"
+  },
+  {
+    "doc_id": "proc_uni_hostel_application",
+    "title_ar": "التقديم للسكن بالمدن الجامعية للطلاب المغتربين",
+    "title_en": "University Student Hostel and Dormitory Application",
+    "authority": "الإدارة العامة للمدن الجامعية والتغذية - الجامعات الحكومية",
+    "channel": "University Portal / In-Person",
+    "processing_days": 10,
+    "fee_egp": 100.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_guardian_id_copy",
+      "doc_enrollment_cert",
+      "doc_residence_proof",
+      "doc_personal_photos",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "تسجيل طلب الالتحاق إلكترونياً على منصة الزهراء للمدن الجامعية خلال المواعيد المعلنة للطلاب القدامى والجدد.",
+      "طباعة استمارة التقديم واعتماد شهادة القيد والتقدير من شؤون الطلاب بالكلية وإرفاق إثبات محل الإقامة وصورة بطاقة الضامن.",
+      "تقديم الملف الورقي لإدارة المدن الجامعية وسداد رسوم التسكين واستلام خطاب التسكين بالمبنى المخصص."
+    ],
+    "fees_and_time": "100 جنيه مصري رسوم التقديم والكشف الطبي (بخلاف الاشتراك الشهري للمدينة)؛ إعلان النتيجة خلال 10 أيام.",
+    "legal_basis": "لائحة المدن الجامعية الصادرة عن المجلس الأعلى للجامعات",
+    "source_url": "https://alzahraa.mans.edu.eg/",
+    "last_verified": "2026-11-21"
+  },
+  {
+    "doc_id": "proc_national_id_data_change",
+    "title_ar": "تعديل البيانات أو المهنة أو الحالة الاجتماعية ببطاقة الرقم القومي",
+    "title_en": "National ID Data, Profession, or Marital Status Amendment",
+    "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
+    "channel": "In-Person",
+    "processing_days": 7,
+    "fee_egp": 50.0,
+    "required_doc_ids": [
+      "doc_old_national_id",
+      "doc_national_id_form",
+      "doc_graduation_cert",
+      "doc_marriage_cert_computerized",
+      "doc_residence_proof"
+    ],
+    "steps": [
+      "شراء استمارة بطاقة الرقم القومي من السجل المدني أو البريد واعتمادها من جهة العمل أو النقابة عند تغيير المهنة.",
+      "إرفاق البطاقة السابقة والمستند الرسمي المؤيد للتعديل (شهادة التخرج للمؤهل، وثيقة الزواج للحالة الاجتماعية، أو إيصال مرافق للعنوان).",
+      "تقديم المستندات والتصوير بالسجل المدني واستلام البطاقة المحدثة وفق فئة الاستمارة المختارة."
+    ],
+    "fees_and_time": "50 جنيه للاستمارة العادية (7 أيام) أو 125 جنيه للعاجلة (3 أيام) أو 175 جنيه للمميزة (24 ساعة).",
+    "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994 وتعديلاته",
+    "source_url": "https://cso.moi.gov.eg/",
+    "last_verified": "2026-11-25"
+  },
+  {
+    "doc_id": "proc_birth_cert_bilingual",
+    "title_ar": "استخراج شهادة ميلاد مميكنة مترجمة بلغة أجنبية",
+    "title_en": "Translated Computerized Birth Certificate Issuance",
+    "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 3,
+    "fee_egp": 95.0,
+    "required_doc_ids": [
+      "doc_birth_cert_computerized",
+      "doc_national_id",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "التوجه إلى مركز إصدار الوثائق المترجمة بقطاع الأحوال المدنية بالعباسية أو مراكز الأحوال المدنية الرئيسية بالمحافظات.",
+      "تقديم أصل شهادة الميلاد المميكنة باللغة العربية وبطاقة الرقم القومي وتحديد اللغة المطلوبة (الإنجليزية أو الفرنسية).",
+      "سداد الرسوم المقررة ومراجعة الهجاء اللاتيني للاسم واستلام الشهادة المترجمة المعتمدة."
+    ],
+    "fees_and_time": "95 جنيه مصري للشهادة المترجمة الواحدة؛ الاستلام خلال 3 أيام عمل أو في نفس اليوم بالمركز الرئيسي.",
+    "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994 ولائحته التنفيذية",
+    "source_url": "https://cso.moi.gov.eg/",
+    "last_verified": "2026-11-25"
+  },
+  {
+    "doc_id": "proc_traffic_clearance_cert",
+    "title_ar": "استخراج شهادة براءة الذمة من المخالفات المرورية",
+    "title_en": "Traffic Violations Clearance Certificate Issuance",
+    "authority": "النيابة العامة للمرور بالتنسيق مع بوابة مصر الرقمية",
+    "channel": "Digital Egypt / In-Person",
+    "processing_days": 1,
+    "fee_egp": 50.0,
+    "required_doc_ids": [
+      "doc_driving_license_private",
+      "doc_national_id",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "الدخول إلى بوابة مصر الرقمية أو موقع النيابة العامة للمرور واختيار خدمة الاستعلام وسداد المخالفات.",
+      "إدخال بيانات رخصة القيادة أو تسيير المركبة والرقم القومي وسداد قيمة المخالفات إلكترونياً.",
+      "طلب استخراج شهادة براءة الذمة إلكترونياً أو من نيابة المرور المختصة واستلامها في نفس اليوم."
+    ],
+    "fees_and_time": "50 جنيه مصري رسوم إصدار الشهادة (بخلاف قيمة المخالفات المسددة)؛ تصدر فوراً في نفس اليوم.",
+    "legal_basis": "قانون المرور رقم 66 لسنة 1973 وتعديلاته",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-26"
+  },
+  {
+    "doc_id": "proc_driving_license_lost_replacement",
+    "title_ar": "استخراج بدل فاقد أو تالف لرخصة قيادة سيارة خاصة",
+    "title_en": "Lost or Damaged Private Driving License Replacement",
+    "authority": "الإدارة العامة للمرور - وزارة الداخلية",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 1,
+    "fee_egp": 350.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_police_loss_report",
+      "doc_personal_photos",
+      "doc_traffic_form_256",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "تحرير محضر شرطة بفقد رخصة القيادة أو التقدم عبر بوابة مصر الرقمية وطلب استخراج بدل فاقد أو تالف.",
+      "التوجه إلى وحدة المرور التابع لها ملف الرخصة وتقديم بطاقة الرقم القومي السارية ومحضر الفقد ونموذج 256 مرور.",
+      "سداد الرسوم المقررة ومطابقة بيانات الملف واستلام الرخصة البديلة بنفس تاريخ الانتهاء السابق."
+    ],
+    "fees_and_time": "350 جنيه مصري شاملة الرسوم والضرائب؛ الاستلام في نفس اليوم بوحدة المرور.",
+    "legal_basis": "قانون المرور رقم 66 لسنة 1973 ولائحته التنفيذية",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-26"
+  },
+  {
+    "doc_id": "proc_real_estate_contract_registration",
+    "title_ar": "تسجيل عقد بيع عقار أو شقة بالشهر العقاري",
+    "title_en": "Real Estate Property Sale Contract Registration",
+    "authority": "مصلحة الشهر العقاري والتوثيق - وزارة العدل",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 30,
+    "fee_egp": 2000.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_lease_or_ownership_deed",
+      "doc_utility_bill",
+      "doc_tax_card",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "تقديم طلب الشهر العقاري إلكترونياً أو ورقياً بمأمورية الشهر العقاري المختصة بموقع العقار وفق النموذج المعد لذلك.",
+      "إرفاق بطاقة الرقم القومي للأطراف، سند الملكية السابق، إيصال مرافق حديث، وبيان الرفع المساحي الرقمي للعقار.",
+      "سداد رسوم التسجيل المقررة (بحد أقصى 3900 جنيه حسب المساحة) ومراجعة العقد وشهره واستلام المشهر النهائي."
+    ],
+    "fees_and_time": "2000 جنيه مصري متوسط رسوم التسجيل والرفع المساحي (تتدرج حسب المساحة)؛ البت خلال 30 يوماً.",
+    "legal_basis": "قانون تنظيم الشهر العقاري رقم 114 لسنة 1946 المعدل بالقانون رقم 9 لسنة 2022",
+    "source_url": "https://rern.gov.eg/",
+    "last_verified": "2026-11-27"
+  },
+  {
+    "doc_id": "proc_electricity_meter_new",
+    "title_ar": "التعاقد على تركيب عداد كهرباء كودي أو قانوني لوحدة سكنية أو تجارية",
+    "title_en": "New Residential or Commercial Electricity Meter Installation",
+    "authority": "الشركة القابضة لكهرباء مصر - وزارة الكهرباء والطاقة المتجددة",
+    "channel": "EEHC Portal / In-Person",
+    "processing_days": 14,
+    "fee_egp": 1850.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_lease_or_ownership_deed",
+      "doc_utility_bill",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "تسجيل طلب تركيب عداد كهرباء جديد على المنصة الموحدة لخدمات الكهرباء وإرفاق صورة العقار من الخارج.",
+      "رفع صورة بطاقة الرقم القومي السارية، عقد الملكية أو الإيجار الموثق، وإيصال مرافق أو موافقة الحي المختص.",
+      "إجراء المعاينة الفنية وسداد مقايسة التركيب والعداد مسبق الدفع واستلام الكارت الذكي بعد التركيب."
+    ],
+    "fees_and_time": "1850 جنيه مصري متوسط قيمة المقايسة والعداد الأحادي السكني؛ التركيب خلال 14 يوماً من السداد.",
+    "legal_basis": "قانون الكهرباء رقم 87 لسنة 2015 ولائحته التنفيذية",
+    "source_url": "https://eservices.eehc.gov.eg/",
+    "last_verified": "2026-11-24"
+  },
+  {
+    "doc_id": "proc_natural_gas_connection",
+    "title_ar": "التعاقد على توصيل الغاز الطبيعي للمنازل",
+    "title_en": "Residential Natural Gas Connection Application",
+    "authority": "الشركة المصرية القابضة للغازات الطبيعية (إيجاس) - وزارة البترول",
+    "channel": "In-Person / Gas Company Portal",
+    "processing_days": 21,
+    "fee_egp": 2160.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_lease_or_ownership_deed",
+      "doc_utility_bill",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "التوجه إلى مقر شركة الغاز الطبيعي المختصة بالمنطقة السكنية وتقديم طلب التعاقد على توصيل الغاز المنزلي.",
+      "تقديم صورة بطاقة الرقم القومي السارية، عقد الإيجار أو التمليك، وإيصال كهرباء حديث باسم المتعاقد.",
+      "إجراء المعاينة الفنية للوحدة وتحديد مسار المواسير وسداد قيمة التعاقد نقداً أو بالتقسيط وتركيب العداد."
+    ],
+    "fees_and_time": "2160 جنيه مصري في المناطق المخدومة بنظام المشروع (أو بنظام التقسيط)؛ التنفيذ خلال 21 يوماً.",
+    "legal_basis": "قانون تنظيم أنشطة سوق الغاز رقم 196 لسنة 2017",
+    "source_url": "https://www.egas.com.eg/",
+    "last_verified": "2026-11-24"
+  },
+  {
+    "doc_id": "proc_tax_card_renew_amend",
+    "title_ar": "تجديد البطاقة الضريبية أو تعديل بيانات النشاط التجاري",
+    "title_en": "Tax Card Renewal or Business Activity Amendment",
+    "authority": "مصلحة الضرائب المصرية - وزارة المالية",
+    "channel": "ETA Portal / In-Person",
+    "processing_days": 5,
+    "fee_egp": 0.0,
+    "required_doc_ids": [
+      "doc_tax_card",
+      "doc_national_id",
+      "doc_commercial_register",
+      "doc_lease_or_ownership_deed",
+      "doc_tax_application_form"
+    ],
+    "steps": [
+      "الدخول إلى بوابة مصلحة الضرائب المصرية أو التوجه إلى المأمورية المختصة وتقديم طلب تجديد أو تعديل بيانات.",
+      "إرفاق أصل البطاقة الضريبية السابقة، بطاقة الرقم القومي السارية، مستخرج السجل التجاري، وعقد المقر المحدث.",
+      "مراجعة البيانات الضريبية وإصدار البطاقة الضريبية المجددة أو المعدلة مجاناً خلال 5 أيام عمل."
+    ],
+    "fees_and_time": "مجانية بدون رسوم حكومية؛ تصدر البطاقة المجددة خلال 5 أيام عمل.",
+    "legal_basis": "قانون الإجراءات الضريبية الموحد رقم 206 لسنة 2020",
+    "source_url": "https://www.eta.gov.eg/",
+    "last_verified": "2026-11-22"
+  },
+  {
+    "doc_id": "proc_sme_enterprise_classification",
+    "title_ar": "استخراج شهادة تصنيف ومزايا المشروعات المتوسطة والصغيرة ومتناهية الصغر",
+    "title_en": "MSME Classification and Incentives Certificate Issuance",
+    "authority": "جهاز تنمية المشروعات المتوسطة والصغيرة ومتناهية الصغر (MSMEDA)",
+    "channel": "MSMEDA Portal / In-Person",
+    "processing_days": 5,
+    "fee_egp": 100.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_tax_card",
+      "doc_commercial_register",
+      "doc_chamber_commerce_cert"
+    ],
+    "steps": [
+      "التقديم إلكترونياً عبر منصة جهاز تنمية المشروعات أو التوجه إلى وحدة الشباك الواحد بالفرع الإقليمي.",
+      "إرفاق بطاقة الرقم القومي، البطاقة الضريبية، مستخرج السجل التجاري الحديث، وشهادة مزاولة التجارة.",
+      "تحديد حجم الأعمال ورأس المال وإصدار شهادة التصنيف وشهادة التمتع بالمزايا والحوافز الضريبية والتمويلية."
+    ],
+    "fees_and_time": "100 جنيه مصري رسوم إصدار شهادتي التصنيف والمزايا؛ الاستلام خلال 5 أيام عمل.",
+    "legal_basis": "قانون تنمية المشروعات المتوسطة والصغيرة ومتناهية الصغر رقم 152 لسنة 2020",
+    "source_url": "https://www.msmeda.org.eg/",
+    "last_verified": "2026-11-25"
+  },
+  {
+    "doc_id": "proc_military_service_completion_cert",
+    "title_ar": "استخراج شهادة تأدية الخدمة العسكرية أو بدل فاقدها",
+    "title_en": "Military Service Completion Certificate or Replacement Issuance",
+    "authority": "إدارة التجنيد والتعبئة - وزارة الدفاع",
+    "channel": "Tagneed Portal / In-Person",
+    "processing_days": 3,
+    "fee_egp": 85.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_birth_cert_computerized",
+      "doc_personal_photos",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "تسجيل طلب استخراج شهادة تأدية الخدمة العسكرية أو بدل فاقد عبر الموقع الإلكتروني لإدارة التجنيد والتعبئة.",
+      "إدخال الرقم الثلاثي العسكري والرقم القومي وتحديد مكان الاستلام (منطقة التجنيد أو مجمع خدمة المواطنين).",
+      "التوجه في الموعد المحدد بأصل بطاقة الرقم القومي وصورة شهادة الميلاد المميكنة واستلام الشهادة."
+    ],
+    "fees_and_time": "85 جنيه مصري؛ الاستلام خلال 3 أيام عمل من تاريخ تقديم الطلب.",
+    "legal_basis": "قانون الخدمة العسكرية والوطنية رقم 127 لسنة 1980",
+    "source_url": "https://tagneed.mod.gov.eg/",
+    "last_verified": "2026-11-28"
+  },
+  {
+    "doc_id": "proc_notarized_signature_validity",
+    "title_ar": "إثبات تاريخ عقد إيجار أو تصديق على التوقيع بالشهر العقاري",
+    "title_en": "Lease Contract Date Authentication and Signature Verification",
+    "authority": "مصلحة الشهر العقاري والتوثيق - وزارة العدل",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 1,
+    "fee_egp": 35.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_lease_or_ownership_deed",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "حجز موعد إلكتروني عبر بوابة مصر الرقمية أو التوجه إلى مأمورية الشهر العقاري التابع لها العقار.",
+      "تقديم أصل عقد الإيجار أو المحرر العرفي موقعاً من الأطراف وأصل بطاقة الرقم القومي السارية لمقدم الطلب.",
+      "سداد رسم إثبات التاريخ أو التصديق على التوقيع وقيد المحرر بالدفتر وختمه بخاتم الشهر العقاري في نفس اليوم."
+    ],
+    "fees_and_time": "35 جنيه مصري لإثبات التاريخ؛ يتم الإنجاز والاستلام في نفس اليوم.",
+    "legal_basis": "قانون التوثيق رقم 68 لسنة 1947 ولائحته التنفيذية",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-27"
+  },
+
+  {
+    "doc_id": "proc_criminal_record_bilingual",
+    "title_ar": "استخراج صحيفة الحالة الجنائية مترجمة وموجهة للخارج",
+    "title_en": "Translated Criminal Record Certificate for International Use",
+    "authority": "الإدارة العامة لتحقيق الأدلة الجنائية - وزارة الداخلية",
+    "channel": "In-Person",
+    "processing_days": 2,
+    "fee_egp": 120.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_passport",
+      "doc_personal_photos",
+      "doc_fish_form",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "التوجه إلى الإدارة العامة لتحقيق الأدلة الجنائية بالعباسية أو مراكز إصدار الصحف المميكنة بالمحافظات.",
+      "تقديم أصل بطاقة الرقم القومي السارية وجواز السفر لمطابقة الهجاء اللاتيني للاسم وصورة شخصية حديثة.",
+      "رفع البصمات العشرية إلكترونياً وتحديد اللغة الأجنبية المطلوبة (الإنجليزية أو الفرنسية) وسداد الرسوم.",
+      "استلام صحيفة الحالة الجنائية المترجمة تمهيداً للتصديق عليها من وزارة الخارجية."
+    ],
+    "fees_and_time": "120 جنيه مصري للصحيفة المترجمة؛ الاستلام خلال 48 ساعة عمل.",
+    "legal_basis": "قرار وزير الداخلية المنظم لإصدار صحف الحالة الجنائية المترجمة",
+    "source_url": "https://moi.gov.eg/",
+    "last_verified": "2026-11-27"
+  },
+  {
+    "doc_id": "proc_marriage_cert_bilingual",
+    "title_ar": "استخراج وثيقة زواج مميكنة مترجمة بلغة أجنبية",
+    "title_en": "Translated Computerized Marriage Certificate Issuance",
+    "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 3,
+    "fee_egp": 95.0,
+    "required_doc_ids": [
+      "doc_marriage_cert_computerized",
+      "doc_national_id",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "التوجه إلى مركز إصدار الوثائق المترجمة بقطاع الأحوال المدنية بالعباسية أو مراكز الأحوال المدنية الرئيسية.",
+      "تقديم أصل وثيقة الزواج المميكنة باللغة العربية وبطاقة الرقم القومي السارية لأحد الزوجين.",
+      "مراجعة البيانات والأسماء باللغة الأجنبية وسداد الرسوم واستلام الوثيقة المترجمة المعتمدة."
+    ],
+    "fees_and_time": "95 جنيه مصري للوثيقة المترجمة؛ الاستلام خلال 3 أيام عمل.",
+    "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994 ولائحته التنفيذية",
+    "source_url": "https://cso.moi.gov.eg/",
+    "last_verified": "2026-11-25"
+  },
+  {
+    "doc_id": "proc_death_cert_bilingual",
+    "title_ar": "استخراج شهادة وفاة مميكنة مترجمة بلغة أجنبية",
+    "title_en": "Translated Computerized Death Certificate Issuance",
+    "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 3,
+    "fee_egp": 95.0,
+    "required_doc_ids": [
+      "doc_death_cert_computerized",
+      "doc_national_id",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "التوجه إلى مركز إصدار الوثائق المترجمة بقطاع الأحوال المدنية وتقديم أصل شهادة الوفاة المميكنة العربية.",
+      "تقديم بطاقة الرقم القومي السارية لمقدم الطلب وتحديد اللغة الأجنبية المطلوبة.",
+      "سداد الرسوم المقررة ومراجعة بيانات الشهادة المترجمة واستلامها معتمدة."
+    ],
+    "fees_and_time": "95 جنيه مصري للشهادة المترجمة؛ الاستلام خلال 3 أيام عمل.",
+    "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994 ولائحته التنفيذية",
+    "source_url": "https://cso.moi.gov.eg/",
+    "last_verified": "2026-11-25"
+  },
+  {
+    "doc_id": "proc_inheritance_declaration",
+    "title_ar": "استخراج إعلام وراثة شرعي من محكمة الأسرة",
+    "title_en": "Legal Inheritance Declaration (Succession Certificate) Issuance",
+    "authority": "محاكم الأسرة - وزارة العدل",
+    "channel": "In-Person",
+    "processing_days": 21,
+    "fee_egp": 150.0,
+    "required_doc_ids": [
+      "doc_death_cert_computerized",
+      "doc_national_id",
+      "doc_family_record",
+      "doc_birth_cert_computerized",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "تقديم طلب تحقيق وفاة ووراثة إلى رئيس قلم كتاب محكمة الأسرة التابع لها آخر موطن للمتوفى.",
+      "إرفاق أصل شهادة الوفاة المميكنة، القيد العائلي، شهادات ميلاد الورثة القصر، وصورة بطاقة مقدم الطلب.",
+      "إعلان الورثة بتاريخ الجلسة وحضور شاهدين أمام القاضي لإثبات انحصار الإرث وسداد الرسوم واستلام صورة رسمية من الإعلام."
+    ],
+    "fees_and_time": "150 جنيه مصري رسوم قيد الدعوى والإعلانات والصور الرسمية؛ يصدر خلال 21 يوماً.",
+    "legal_basis": "قانون تنظيم بعض أوضاع وإجراءات التقاضي في مسائل الأحوال الشخصية رقم 1 لسنة 2000",
+    "source_url": "https://www.jp.gov.eg/",
+    "last_verified": "2026-11-24"
+  },
+  {
+    "doc_id": "proc_bank_account_opening",
+    "title_ar": "فتح حساب بنكي شخصي أو حساب شباب في البنوك المصرية",
+    "title_en": "Personal or Youth Bank Account Opening",
+    "authority": "البنوك العاملة في جمهورية مصر العربية تحت إشراف البنك المركزي المصري",
+    "channel": "In-Person / Bank Portal",
+    "processing_days": 1,
+    "fee_egp": 50.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_birth_cert_computerized",
+      "doc_enrollment_cert",
+      "doc_utility_bill"
+    ],
+    "steps": [
+      "التوجه إلى أقرب فرع للبنك بأصل بطاقة الرقم القومي السارية (من سن 15 عاماً لحسابات الشباب).",
+      "تقديم شهادة القيد الجامعي للطلاب أو مستند إثبات الدخل وإيصال مرافق حديث في حالة اختلاف العنوان.",
+      "استيفاء استمارة فتح الحساب ونموذج اعرف عميلك (KYC) وسداد رسوم فتح الحساب واستلام رقم الحساب الدولي IBAN."
+    ],
+    "fees_and_time": "50 جنيه مصري (أو مجاناً خلال فعاليات الشمول المالي للبنك المركزي)؛ يُفعل الحساب في نفس اليوم.",
+    "legal_basis": "قانون البنك المركزي والجهاز المصرفي رقم 194 لسنة 2020 وتعليمات الشمول المالي",
+    "source_url": "https://www.cbe.org.eg/",
+    "last_verified": "2026-11-26"
+  },
+  {
+    "doc_id": "proc_professional_syndicate_registration",
+    "title_ar": "القيد بجداول النقابات المهنية المصرية لأول مرة",
+    "title_en": "First-Time Professional Syndicate Membership Registration",
+    "authority": "النقابات المهنية المصرية (المهندسين، الأطباء، التجاريين، العلميين)",
+    "channel": "In-Person / Syndicate Portal",
+    "processing_days": 7,
+    "fee_egp": 500.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_graduation_cert",
+      "doc_academic_transcript",
+      "doc_criminal_record",
+      "doc_military_postpone_cert",
+      "doc_personal_photos",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "التوجه إلى مقر النقابة العامة أو الفرعية بالمحافظة وسحب استمارة طلب القيد وتحديث البيانات.",
+      "تقديم أصل شهادة التخرج المؤقتة، بيان الدرجات، صحيفة الحالة الجنائية، مستند الموقف من التجنيد، وبطاقة الرقم القومي.",
+      "سداد رسوم القيد والاشتراك السنوي واستلام كارنيه العضوية وشهادة القيد بالنقابة."
+    ],
+    "fees_and_time": "500 جنيه مصري متوسط رسوم القيد والاشتراك الأولي؛ الاستلام خلال 7 أيام عمل.",
+    "legal_basis": "القوانين المنظمة للنقابات المهنية في جمهورية مصر العربية",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-22"
+  },
+  {
+    "doc_id": "proc_public_service_exemption_cert",
+    "title_ar": "استخراج شهادة أداء أو إعفاء من الخدمة العامة للخريجين",
+    "title_en": "Public Service Completion or Exemption Certificate for Graduates",
+    "authority": "الإدارة العامة للخدمة العامة - وزارة التضامن الاجتماعي",
+    "channel": "In-Person / MOSS Portal",
+    "processing_days": 5,
+    "fee_egp": 30.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_graduation_cert",
+      "doc_birth_cert_computerized",
+      "doc_personal_photos"
+    ],
+    "steps": [
+      "التوجه إلى مكتب الخدمة العامة بالإدارة الاجتماعية التابع لها محل الإقامة المدون ببطاقة الرقم القومي.",
+      "تقديم صورة بطاقة الرقم القومي، صورة شهادة التخرج، صورة شهادة الميلاد المميكنة، وصورتين شخصيتين.",
+      "تسجيل طلب التكليف أو الإعفاء (للذكور المعافين نهائياً أو المؤجل تجنيدهم) واستلام الشهادة المعتمدة."
+    ],
+    "fees_and_time": "30 جنيه مصري رسوم إدارية؛ تصدر الشهادة خلال 5 أيام عمل.",
+    "legal_basis": "قانون الخدمة العامة للشباب رقم 76 لسنة 1973 وتعديلاته",
+    "source_url": "https://www.moss.gov.eg/",
+    "last_verified": "2026-11-23"
+  },
+  {
+    "doc_id": "proc_vehicle_license_renew",
+    "title_ar": "تجديد رخصة تسيير سيارة ملاكي",
+    "title_en": "Private Vehicle Registration License Renewal",
+    "authority": "الإدارة العامة للمرور - وزارة الداخلية",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 1,
+    "fee_egp": 950.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_driving_license_private",
+      "doc_residence_proof",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "سداد المخالفات المرورية واستخراج شهادة براءة الذمة إلكترونياً عبر بوابة مصر الرقمية.",
+      "إجراء الفحص الفني للمركبة وطفاية الحريق وحقيبة الإسعافات بوحدة المرور (في سنة الفحص المقررة).",
+      "سداد الضريبة السنوية والتأمين الإجباري وتقديم بطاقة الرقم القومي والرخصة السابقة واستلام الرخصة المجددة."
+    ],
+    "fees_and_time": "950 جنيه مصري متوسط الضريبة والتأمين الإجباري والملصق الإلكتروني (حسب السعة اللترية)؛ الاستلام في نفس اليوم.",
+    "legal_basis": "قانون المرور رقم 66 لسنة 1973 وتعديلاته",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-26"
+  },
+  {
+    "doc_id": "proc_vehicle_ownership_transfer",
+    "title_ar": "نقل ملكية سيارة ملاكي وتوثيق عقد البيع",
+    "title_en": "Private Vehicle Ownership Transfer and Sale Registration",
+    "authority": "مصلحة الشهر العقاري والإدارة العامة للمرور",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 2,
+    "fee_egp": 850.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_driving_license_private",
+      "doc_power_of_attorney",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "تحرير عقد بيع مسجل بالشهر العقاري بحضور البائع والمشتري أو بموجب توكيل بيع رسمي ساري.",
+      "استخراج شهادة براءة الذمة من المخالفات المرورية وسداد ضرائب نقل الملكية والرسوم المقررة.",
+      "التوجه إلى وحدة المرور التابع لها محل إقامة المشتري لتسليم اللوحات القديمة (عند اختلاف المحافظة) واستلام رخصة التسيير الجديدة."
+    ],
+    "fees_and_time": "850 جنيه مصري متوسط رسوم العقد المسجل ونقل القيد واللوحات؛ الإنجاز خلال يومين.",
+    "legal_basis": "قانون المرور رقم 66 لسنة 1973 وقانون التوثيق رقم 68 لسنة 1947",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-26"
+  },
+  {
+    "doc_id": "proc_power_of_attorney_cancel",
+    "title_ar": "إلغاء توكيل رسمي موثق بالشهر العقاري",
+    "title_en": "Notarized Power of Attorney Revocation",
+    "authority": "مصلحة الشهر العقاري والتوثيق - وزارة العدل",
+    "channel": "In-Person / Digital Egypt",
+    "processing_days": 1,
+    "fee_egp": 46.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_power_of_attorney",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "التوجه إلى مكتب التوثيق بالشهر العقاري بأصل بطاقة الرقم القومي السارية وصورة التوكيل المطلوب إلغاؤه أو رقمه وحرف المكتب.",
+      "تقديم طلب تحرير محضر إلغاء توكيل رسمي ومراجعة البيانات على شاشة الموثق.",
+      "سداد الرسوم المقررة والتوقيع واستلام محضر الإلغاء لإعلانه للوكيل على يد محضر."
+    ],
+    "fees_and_time": "46 جنيه مصري؛ يتم تحرير محضر الإلغاء واستلامه في نفس اليوم.",
+    "legal_basis": "قانون التوثيق رقم 68 لسنة 1947 والقانون المدني المصري",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-27"
+  },
+  {
+    "doc_id": "proc_uni_military_education_course",
+    "title_ar": "التسجيل واجتياز دورة التربية العسكرية لطلاب الجامعات",
+    "title_en": "University Military Education Course Registration",
+    "authority": "إدارة التربية العسكرية بالجامعات - قيادة قوات الدفاع الشعبي والعسكري",
+    "channel": "University Portal / In-Person",
+    "processing_days": 14,
+    "fee_egp": 0.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_uni_id_card",
+      "doc_enrollment_cert",
+      "doc_personal_photos"
+    ],
+    "steps": [
+      "التسجيل الإلكتروني في إحدى دورات التربية العسكرية المعلنة على موقع الجامعة خلال العام الدراسي.",
+      "تسليم صورة بطاقة الرقم القومي وصورة الكارنيه الجامعي وصورتين شخصيتين لمقر إدارة التربية العسكرية بالجامعة.",
+      "الالتزام بالحضور والزي المقرر طوال أسبوعي الدورة واجتياز الاختبار التحريري والبحث لإثبات الاجتياز شرطاً للتخرج."
+    ],
+    "fees_and_time": "مجانية لطلاب الجامعات الحكومية؛ مدة الدورة 14 يوماً وتُسجل النتيجة فور اعتمادها.",
+    "legal_basis": "القانون رقم 46 لسنة 1973 بشأن التربية العسكرية بمرحلتي التعليم الثانوي والعالي",
+    "source_url": "https://cu.edu.eg/",
+    "last_verified": "2026-11-20"
+  },
+  {
+    "doc_id": "proc_uni_equivalence_foreign_degree",
+    "title_ar": "معادلة الشهادات الجامعية الأجنبية أو الخاصة بالمجلس الأعلى للجامعات",
+    "title_en": "University Degree Equivalency at the Supreme Council of Universities",
+    "authority": "الإدارة العامة لشؤون المعادلات - المجلس الأعلى للجامعات",
+    "channel": "SCU Portal / In-Person",
+    "processing_days": 30,
+    "fee_egp": 1500.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_passport",
+      "doc_graduation_cert",
+      "doc_academic_transcript",
+      "doc_high_school_cert",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "إنشاء حساب على البوابة الإلكترونية لمعادلة الشهادات بالمجلس الأعلى للجامعات ورفع المستندات المصدقة.",
+      "إرفاق أصل شهادة التخرج وكشف الدرجات مصدقاً من وزارة الخارجية وشهادة الثانوية العامة وصورة جواز السفر وبطاقة الرقم القومي.",
+      "سداد رسوم المعادلة إلكترونياً وحجز موعد لمطابقة الأصول بمقر المجلس واستلام قرار المعادلة الرسمي."
+    ],
+    "fees_and_time": "1500 جنيه مصري لدرجة البكالوريوس أو الليسانس؛ يصدر قرار المعادلة خلال 30 يوماً.",
+    "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 ولائحته التنفيذية",
+    "source_url": "https://equivalency.scu.eg/",
+    "last_verified": "2026-11-21"
+  },
+  {
+    "doc_id": "proc_ration_card_add_dependents",
+    "title_ar": "إضافة الزوجة أو المواليد على بطاقة التموين عبر بوابة مصر الرقمية",
+    "title_en": "Adding Spouse or Newborn Dependents to Ration Card",
+    "authority": "وزارة التموين والتجارة الداخلية",
+    "channel": "Digital Egypt",
+    "processing_days": 15,
+    "fee_egp": 0.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_marriage_cert_computerized",
+      "doc_birth_cert_computerized",
+      "doc_family_record",
+      "doc_utility_bill"
+    ],
+    "steps": [
+      "الدخول إلى بوابة مصر الرقمية بحساب رب الأسرة واختيار خدمات التموين ثم ضم أفراد أسرتي.",
+      "إدخال الرقم القومي للزوجة أو الأبناء المراد إضافتهم وإرفاق بيانات وثيقة الزواج وشهادات الميلاد المميكنة.",
+      "تأكيد الطلب إلكترونياً ومتابعة حالة التفعيل لصرف المقررات التموينية في الشهر التالي للاعتماد."
+    ],
+    "fees_and_time": "مجانية عبر بوابة مصر الرقمية؛ تُفعل الإضافة خلال 15 يوماً بعد مراجعة قواعد الاستحقاق.",
+    "legal_basis": "المرسوم بقانون رقم 95 لسنة 1945 والقرارات الوزارية المنظمة للبطاقات التموينية",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-26"
+  },
+  {
+    "doc_id": "proc_passport_lost_abroad_laissez_passer",
+    "title_ar": "استخراج وثيقة سفر مؤقتة للمصريين بالخارج عند فقد جواز السفر",
+    "title_en": "Emergency Travel Document (Laissez-Passer) for Lost Passport Abroad",
+    "authority": "البعثات الدبلوماسية والقنصلية - وزارة الخارجية المصرية",
+    "channel": "In-Person / Consular Portal",
+    "processing_days": 2,
+    "fee_egp": 350.0,
+    "required_doc_ids": [
+      "doc_national_id",
+      "doc_birth_cert_computerized",
+      "doc_police_loss_report",
+      "doc_personal_photos",
+      "doc_fee_receipt"
+    ],
+    "steps": [
+      "الإبلاغ الفوري عن فقد جواز السفر لدى أقرب مركز شرطة في دولة الإقامة والحصول على محضر الفقد الرسمي.",
+      "التوجه إلى السفارة أو القنصلية المصرية وتقديم محضر الفقد وإثبات الشخصية المصرية (بطاقة الرقم القومي أو شهادة الميلاد المميكنة).",
+      "تسليم صورتين شخصيتين وسداد الرسوم القنصلية واستلام وثيقة السفر المؤقتة الصالحة للعودة إلى أرض الوطن."
+    ],
+    "fees_and_time": "ما يعادل 350 جنيه مصري (أو مجاناً في الحالات الإنسانية المعتمدة)؛ تصدر خلال 24 إلى 48 ساعة.",
+    "legal_basis": "القانون رقم 97 لسنة 1959 بشأن جوازات السفر ولائحة البعثات القنصلية",
+    "source_url": "https://www.mfa.gov.eg/",
+    "last_verified": "2026-11-25"
+  },
+  {
+    "doc_id": "proc_digital_egypt_account_verification",
+    "title_ar": "إنشاء وتفعيل حساب موثق على بوابة مصر الرقمية",
+    "title_en": "Verified Digital Egypt Portal Account Creation and Activation",
+    "authority": "وزارة الاتصالات وتكنولوجيا المعلومات بالتنسيق مع هيئة الرقابة الإدارية",
+    "channel": "Digital Egypt",
+    "processing_days": 1,
+    "fee_egp": 0.0,
+    "required_doc_ids": ["doc_national_id", "doc_birth_cert_computerized"],
+    "steps": [
+      "الدخول إلى الموقع الرسمي لبوابة مصر الرقمية واختيار إنشاء حساب جديد.",
+      "إدخال الرقم القومي المكون من 14 رقماً، رقم المصنع المدون أسفل يسار البطاقة، والاسم الأول للأم كما هو بشهادة الميلاد.",
+      "إدخال رقم هاتف محمول مسجل باسم صاحب البطاقة وتأكيد رمز التحقق SMS لتفعيل جميع الخدمات الحكومية الرقمية فوراً."
+    ],
+    "fees_and_time": "مجانية بالكامل؛ يتم إنشاء وتفعيل الحساب فوراً في نفس اللحظة.",
+    "legal_basis": "قانون مكافحة جرائم تقنية المعلومات رقم 175 لسنة 2018 واستراتيجية التحول الرقمي",
+    "source_url": "https://digital.gov.eg/",
+    "last_verified": "2026-11-26"
+  }
+]

@@ -1,0 +1,401 @@
+[
+  {
+    "doc_id": "doc_birth_cert_computerized",
+    "name_ar": "شهادة ميلاد مميكنة",
+    "name_en": "Computerized Birth Certificate",
+    "aliases": [
+      "شهادة ميلاد كمبيوتر",
+      "قيد ميلاد مميكن",
+      "شهادة ميلاد حديثة",
+      "shehadet milad",
+      "birth certificate"
+    ],
+    "produced_by_proc_id": "proc_birth_cert_computerized"
+  },
+  {
+    "doc_id": "doc_national_id",
+    "name_ar": "بطاقة الرقم القومي السارية",
+    "name_en": "Valid National ID Card",
+    "aliases": [
+      "بطاقة شخصية",
+      "الرقم القومي",
+      "بطاقة قومية",
+      "betaqa",
+      "bta2a",
+      "national id"
+    ],
+    "produced_by_proc_id": "proc_national_id_first"
+  },
+  {
+    "doc_id": "doc_national_id_renewed",
+    "name_ar": "بطاقة الرقم القومي المجددة",
+    "name_en": "Renewed National ID Card",
+    "aliases": [
+      "تجديد البطاقة",
+      "بدل فاقد بطاقة",
+      "بدل تالف بطاقة",
+      "tagdeed betaqa"
+    ],
+    "produced_by_proc_id": "proc_national_id_renew"
+  },
+  {
+    "doc_id": "doc_enrollment_cert",
+    "name_ar": "شهادة قيد جامعي معتمدة",
+    "name_en": "University Enrollment Certificate",
+    "aliases": [
+      "إثبات قيد",
+      "بيان قيد بالكلية",
+      "شهادة قيد طالب",
+      "esbat qeid",
+      "enrollment proof"
+    ],
+    "produced_by_proc_id": "proc_uni_enrollment_cert"
+  },
+  {
+    "doc_id": "doc_military_postpone_cert",
+    "name_ar": "شهادة تأجيل التجنيد للدراسة",
+    "name_en": "Student Military Postponement Certificate",
+    "aliases": [
+      "تأجيل التجنيد",
+      "شهادة تأجيل الجيش",
+      "موقف التجنيد للطلاب",
+      "ta2geel tagneed",
+      "military postponement"
+    ],
+    "produced_by_proc_id": "proc_military_postpone_study"
+  },
+  {
+    "doc_id": "doc_graduation_cert",
+    "name_ar": "شهادة التخرج الجامعية المؤقتة",
+    "name_en": "Provisional University Graduation Certificate",
+    "aliases": [
+      "شهادة التخرج",
+      "إفادة التخرج",
+      "شهادة البكالوريوس",
+      "shehadet takharog",
+      "graduation certificate"
+    ],
+    "produced_by_proc_id": "proc_uni_graduation_cert"
+  },
+  {
+    "doc_id": "doc_academic_transcript",
+    "name_ar": "بيان درجات وتقديرات جامعي",
+    "name_en": "Official Academic Transcript",
+    "aliases": [
+      "بيان درجات",
+      "كشف درجات الكلية",
+      "بيان تقديرات",
+      "bayan daragat",
+      "transcript"
+    ],
+    "produced_by_proc_id": "proc_uni_transcript"
+  },
+  {
+    "doc_id": "doc_criminal_record",
+    "name_ar": "صحيفة الحالة الجنائية",
+    "name_en": "Criminal Record Certificate",
+    "aliases": [
+      "فيش وتشبيه",
+      "فيش جنائي",
+      "صحيفة جنائية",
+      "fish w tashbeeh",
+      "criminal record"
+    ],
+    "produced_by_proc_id": "proc_criminal_record"
+  },
+  {
+    "doc_id": "doc_passport",
+    "name_ar": "جواز سفر مصري مميكن",
+    "name_en": "Egyptian Machine-Readable Passport",
+    "aliases": ["باسبور", "جواز السفر", "باسبور مصري", "passport", "basboor"],
+    "produced_by_proc_id": "proc_passport_first"
+  },
+  {
+    "doc_id": "doc_marriage_cert_computerized",
+    "name_ar": "وثيقة زواج مميكنة",
+    "name_en": "Computerized Marriage Certificate",
+    "aliases": [
+      "قسيمة زواج كمبيوتر",
+      "عقد زواج مميكن",
+      "وثيقة زواج حديثة",
+      "qasimet zawag",
+      "marriage certificate"
+    ],
+    "produced_by_proc_id": "proc_marriage_cert_computerized"
+  },
+  {
+    "doc_id": "doc_family_record",
+    "name_ar": "قيد عائلي مميكن",
+    "name_en": "Computerized Family Record",
+    "aliases": [
+      "قيد عائلي",
+      "بيان قيد عائلي",
+      "قيد عائلي كمبيوتر",
+      "qeid 3a2ely",
+      "family record"
+    ],
+    "produced_by_proc_id": "proc_family_record"
+  },
+  {
+    "doc_id": "doc_driving_license_private",
+    "name_ar": "رخصة قيادة سيارة خاصة",
+    "name_en": "Private Car Driving License",
+    "aliases": [
+      "رخصة سواقة",
+      "رخصة قيادة ملاكي",
+      "رخصة عربية",
+      "rokhsat qiyada",
+      "driving license"
+    ],
+    "produced_by_proc_id": "proc_driving_license_private"
+  },
+  {
+    "doc_id": "doc_tax_card",
+    "name_ar": "بطاقة ضريبية مميكنة",
+    "name_en": "Electronic Tax Card",
+    "aliases": [
+      "البطاقة الضريبية",
+      "ملف ضريبي",
+      "رقم التسجيل الضريبي",
+      "betaqa dareebeya",
+      "tax card"
+    ],
+    "produced_by_proc_id": "proc_tax_card_new"
+  },
+  {
+    "doc_id": "doc_chamber_commerce_cert",
+    "name_ar": "شهادة مزاولة التجارة من الغرفة التجارية",
+    "name_en": "Chamber of Commerce Practice Certificate",
+    "aliases": [
+      "ترخيص الغرفة التجارية",
+      "شهادة الغرفة التجارية",
+      "اشتراك الغرفة التجارية",
+      "ghorfa togareya"
+    ],
+    "produced_by_proc_id": "proc_chamber_commerce_license"
+  },
+  {
+    "doc_id": "doc_commercial_register",
+    "name_ar": "مستخرج السجل التجاري",
+    "name_en": "Commercial Register Extract",
+    "aliases": [
+      "سجل تجاري",
+      "صحيفة السجل التجاري",
+      "segel togari",
+      "commercial register"
+    ],
+    "produced_by_proc_id": "proc_commercial_register"
+  },
+  {
+    "doc_id": "doc_old_paper_birth_record",
+    "name_ar": "صورة شهادة الميلاد الورقية أو بيانات القيد",
+    "name_en": "Old Paper Birth Record or Registry Details",
+    "aliases": ["شهادة ميلاد قديمة", "بيانات الميلاد", "ساقط قيد ميلاد"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_old_national_id",
+    "name_ar": "بطاقة الرقم القومي السابقة أو المنتهية",
+    "name_en": "Previous or Expired National ID Card",
+    "aliases": ["البطاقة القديمة", "بطاقة منتهية الصلاحية", "old national id"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_national_id_form",
+    "name_ar": "استمارة بطاقة الرقم القومي",
+    "name_en": "National ID Application Form",
+    "aliases": [
+      "استمارة بطاقة",
+      "استمارة الرقم القومي العادية",
+      "استمارة مستعجلة",
+      "estemaret betaqa"
+    ],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_guardian_id_copy",
+    "name_ar": "صورة بطاقة الرقم القومي للضامن",
+    "name_en": "Guarantor National ID Copy",
+    "aliases": ["بطاقة الأب", "ضامن من الدرجة الرابعة", "صورة بطاقة ولي الأمر"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_residence_proof",
+    "name_ar": "إثبات محل الإقامة",
+    "name_en": "Proof of Residence Address",
+    "aliases": ["إيصال مرافق للسكن", "عقد إيجار موثق للسكن", "إثبات عنوان"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_personal_photos",
+    "name_ar": "صور شخصية حديثة بخلفية بيضاء 4×6",
+    "name_en": "Recent 4x6 White-Background Personal Photos",
+    "aliases": [
+      "صور شخصية",
+      "صور 4 في 6",
+      "صور بخلفية بيضاء",
+      "personal photos"
+    ],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_fee_receipt",
+    "name_ar": "إيصال سداد الرسوم المقررة",
+    "name_en": "Official Fee Payment Receipt",
+    "aliases": ["إيصال دفع الرسوم", "حوالة بريدية", "طابع دمغة", "fee receipt"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_uni_id_card",
+    "name_ar": "كارنيه الكلية أو البطاقة الجامعية",
+    "name_en": "University Student ID Card",
+    "aliases": [
+      "كارنيه الجامعة",
+      "البطاقة الجامعية",
+      "karneh el gam3a",
+      "student id"
+    ],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_tuition_receipt",
+    "name_ar": "إيصال سداد المصروفات الدراسية",
+    "name_en": "University Tuition Payment Receipt",
+    "aliases": [
+      "إيصال مصاريف الكلية",
+      "وصل المصروفات الجامعية",
+      "tuition receipt"
+    ],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_military_6gond_card",
+    "name_ar": "بطاقة الخدمة العسكرية نموذج 6 جند",
+    "name_en": "Military Service Card Form 6-Gond",
+    "aliases": ["6 جند", "بطاقة 6 جند", "نموذج ستة جند", "6 gond"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_military_2gond_form",
+    "name_ar": "نموذج 2 جند لطلاب الجامعات",
+    "name_en": "Military Postponement Form 2-Gond",
+    "aliases": ["2 جند", "نموذج اتنين جند", "استمارة 2 جند", "2 gond"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_clearance_form",
+    "name_ar": "استمارة إخلاء طرف جامعي",
+    "name_en": "University Clearance Form",
+    "aliases": ["إخلاء طرف", "إخلاء طرف الكلية والمكتبة", "ekhlaa taraf"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_fish_form",
+    "name_ar": "استمارة صحيفة الحالة الجنائية",
+    "name_en": "Criminal Record Application Form",
+    "aliases": [
+      "استمارة فيش",
+      "نموذج الفيش والتشبيه",
+      "استمارة الأدلة الجنائية"
+    ],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_passport_form_29",
+    "name_ar": "استمارة طلب جواز سفر نموذج 29 جوازات",
+    "name_en": "Passport Application Form 29",
+    "aliases": ["نموذج 29 جوازات", "استمارة جواز سفر", "form 29 passport"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_old_marriage_contract",
+    "name_ar": "صورة قسيمة الزواج الورقية",
+    "name_en": "Copy of Paper Marriage Contract",
+    "aliases": ["قسيمة زواج قديمة", "عقد زواج مأذون", "marriage contract copy"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_family_record_form",
+    "name_ar": "نموذج 40 طلب قيد عائلي",
+    "name_en": "Family Record Application Form 40",
+    "aliases": ["نموذج 40", "استمارة قيد عائلي", "form 40"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_medical_fitness_cert",
+    "name_ar": "شهادة اللياقة الطبية للقيادة",
+    "name_en": "Medical Fitness Certificate for Driving",
+    "aliases": [
+      "كشف طبي مرور",
+      "شهادة باطنة ونظر",
+      "فصيلة دم وكشف نظر",
+      "medical certificate"
+    ],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_traffic_form_256",
+    "name_ar": "نموذج 256 مرور لطلب رخصة قيادة",
+    "name_en": "Traffic Application Form 256",
+    "aliases": ["نموذج 256 مرور", "استمارة رخصة قيادة", "form 256 traffic"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_lease_or_ownership_deed",
+    "name_ar": "عقد إيجار موثق أو سند ملكية المقر",
+    "name_en": "Notarized Lease Contract or Property Deed",
+    "aliases": [
+      "عقد إيجار إثبات تاريخ",
+      "سند ملكية",
+      "عقد مقر النشاط",
+      "lease contract"
+    ],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_utility_bill",
+    "name_ar": "إيصال مرافق حديث (كهرباء أو غاز أو مياه)",
+    "name_en": "Recent Utility Bill (Electricity, Gas, or Water)",
+    "aliases": ["وصل كهرباء", "وصل غاز", "إيصال مياه", "utility bill"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_tax_application_form",
+    "name_ar": "طلب فتح ملف ضريبي واستخراج بطاقة ضريبية",
+    "name_en": "Tax File Opening Application Form",
+    "aliases": ["نموذج فتح ملف ضريبي", "طلب تسجيل ضريبي", "tax form"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_high_school_cert",
+    "name_ar": "أصل شهادة إتمام الثانوية العامة",
+    "name_en": "Original High School Certificate (Thanaweya Amma)",
+    "aliases": [
+      "شهادة الثانوية العامة",
+      "استمارة نجاح ثانوية عامة",
+      "thanaweya amma"
+    ],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_police_loss_report",
+    "name_ar": "محضر شرطة بفقد مستند رسمي",
+    "name_en": "Official Police Loss Report",
+    "aliases": ["محضر فقد", "محضر شرطة بدل فاقد", "police report"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_power_of_attorney",
+    "name_ar": "توكيل رسمي موثق بالشهر العقاري",
+    "name_en": "Notarized Official Power of Attorney",
+    "aliases": ["توكيل رسمي", "توكيل شهر عقاري", "tawkeel"],
+    "produced_by_proc_id": null
+  },
+  {
+    "doc_id": "doc_death_cert_computerized",
+    "name_ar": "شهادة وفاة مميكنة",
+    "name_en": "Computerized Death Certificate",
+    "aliases": ["قيد وفاة مميكن", "شهادة وفاة كمبيوتر", "death certificate"],
+    "produced_by_proc_id": null
+  }
+]
