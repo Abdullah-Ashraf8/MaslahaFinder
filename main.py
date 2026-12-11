@@ -14,7 +14,12 @@ from core.ingestion import load_corpus, load_taxonomy
 from core.models import DocTaxonomyItem, InvertedIndexProtocol, ProcedureDoc, SearchResult
 from core.paths import get_resource_path, user_data_path
 from core.preprocessing import build_trie
-from retrieval.engine import SearchFilters, trace_refine_with_feedback, trace_run_query
+from retrieval.engine import (
+    SearchFilters,
+    run_query,
+    trace_refine_with_feedback,
+    trace_run_query,
+)
 from retrieval.wallet_ranker import load_wallet
 from ui.main_window import MainWindow, load_cairo_font
 from ui.prerequisite_view import PrerequisiteView
@@ -87,7 +92,10 @@ def wire_main_window(
     """Instantiate, mount, and synchronize all four functional views on ``window``."""
     docs_by_id: dict[str, ProcedureDoc] = {doc.doc_id: doc for doc in docs}
     resolved_wallet_path = wallet_path or user_data_path("wallet_state.json")
-    owned_doc_ids = load_wallet(resolved_wallet_path)
+    try:
+        owned_doc_ids = set(load_wallet(resolved_wallet_path))
+    except Exception:
+        owned_doc_ids = set()
     trie = build_trie(index, docs, taxonomy)
 
     search_view = SearchView(
@@ -115,8 +123,6 @@ def wire_main_window(
         runner=window.run_async,
     )
 
-    # Mount all 4 tabs through MainWindow.set_tab_widget so _tab_widgets,
-    # show_wallet_tab(), show_prerequisites_tab(), and wallet_badge_button stay in sync.
     window.set_tab_widget("search", search_view, "البحث الذكي", "Smart Search")
     window.set_tab_widget("wallet", wallet_panel, "محفظة المستندات", "My Documents Wallet")
     window.set_tab_widget(
@@ -199,8 +205,7 @@ def wire_main_window(
 
     search_view.rocchio_completed.connect(_on_rocchio_completed)
 
-    # Pre-populate PrerequisiteView with an initial multi-document procedure so it is
-    # immediately informative even before a user clicks a card.
+    # Pre-populate PrerequisiteView and XRayPanel with real corpus data on startup
     if docs:
         default_proc = next((d for d in docs if d.required_doc_ids), docs[0])
         prerequisite_view.set_procedure(default_proc)

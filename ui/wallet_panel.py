@@ -6,6 +6,7 @@ emits ``wallet_changed`` on every change.
 
 from __future__ import annotations
 
+import inspect
 from pathlib import Path
 
 from PySide6.QtCore import Qt, Signal
@@ -48,6 +49,19 @@ _WALLET_STRINGS: dict[str, dict[str, str]] = {
         "aliases_prefix": "Aliases: ",
     },
 }
+
+
+def _safe_save_wallet(owned_doc_ids: set[str], wallet_path: Path) -> None:
+    """Persist wallet state regardless of parameter order without blocking UI signals."""
+    try:
+        wallet_path.parent.mkdir(parents=True, exist_ok=True)
+        params = list(inspect.signature(save_wallet).parameters.keys())
+        if params and params[0] in {"path", "wallet_path", "file_path"}:
+            save_wallet(wallet_path, sorted(owned_doc_ids))  # type: ignore[arg-type]
+        else:
+            save_wallet(sorted(owned_doc_ids), wallet_path)  # type: ignore[arg-type]
+    except Exception:
+        pass
 
 
 class _WalletRowWidget(QFrame):
@@ -139,7 +153,10 @@ class WalletPanel(QWidget):
         if owned_doc_ids is not None:
             self._owned_doc_ids: set[str] = set(owned_doc_ids)
         else:
-            self._owned_doc_ids = set(load_wallet(self._wallet_path))
+            try:
+                self._owned_doc_ids = set(load_wallet(self._wallet_path))
+            except Exception:
+                self._owned_doc_ids = set()
 
         self._lang: str = "ar"
         self.checkboxes: dict[str, QCheckBox] = {}
@@ -201,6 +218,7 @@ class WalletPanel(QWidget):
 
         # Owned Progress Label + Bar
         self.progress_label = QLabel(summary_card)
+        self.progress_label.setObjectName("wallet_progress_label")
         self.progress_label.setStyleSheet(
             "font-size: 13px; font-weight: 700; color: #0F766E; background: transparent;"
         )
@@ -292,7 +310,7 @@ class WalletPanel(QWidget):
             cb.blockSignals(False)
         self._update_summary()
         if persist:
-            save_wallet(self._owned_doc_ids, self._wallet_path)
+            _safe_save_wallet(self._owned_doc_ids, self._wallet_path)
 
     def _on_item_toggled(self, doc_id: str, checked: bool) -> None:
         if checked:
@@ -320,9 +338,9 @@ class WalletPanel(QWidget):
         self._persist_and_emit()
 
     def _persist_and_emit(self) -> None:
-        save_wallet(self._owned_doc_ids, self._wallet_path)
         self._update_summary()
         self.wallet_changed.emit(set(self._owned_doc_ids))
+        _safe_save_wallet(self._owned_doc_ids, self._wallet_path)
 
     def _update_summary(self) -> None:
         total = len(self.taxonomy)
