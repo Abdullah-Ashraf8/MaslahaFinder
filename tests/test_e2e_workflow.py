@@ -23,7 +23,6 @@ from ui.exporters import export_checklist_pdf
 from ui.prerequisite_view import PrerequisiteView
 from ui.search_view import SearchView
 from ui.wallet_panel import WalletPanel
-from ui.xray_panel import XRayPanel
 
 
 @pytest.fixture
@@ -99,7 +98,6 @@ def test_warm_window_startup_under_5s_and_all_tabs_wired(
         assert isinstance(getattr(window, "search_view", None), SearchView)
         assert isinstance(getattr(window, "wallet_panel", None), WalletPanel)
         assert isinstance(getattr(window, "prerequisite_view", None), PrerequisiteView)
-        assert isinstance(getattr(window, "xray_panel", None), XRayPanel)
     finally:
         window.close()
         qapp.processEvents()
@@ -158,7 +156,7 @@ def test_four_tabs_synchronized_via_wallet_changed(
 
         assert load_wallet(app_data.wallet_path) == updated_owned
         assert app_data.owned_doc_ids == updated_owned
-        for tab_attr in ("search_view", "wallet_panel", "prerequisite_view", "xray_panel"):
+        for tab_attr in ("search_view", "wallet_panel", "prerequisite_view"):
             tab = getattr(window, tab_attr)
             if hasattr(tab, "owned_doc_ids"):
                 assert getattr(tab, "owned_doc_ids") == updated_owned
@@ -202,13 +200,6 @@ def test_e2e_journey_franco_wallet_chain_rocchio_pdf_export(
             or "military" in target_proc.title_en.lower()
             or "تجنيد" in " ".join(target_result.matched_terms)
         )
-
-        # Verify trace generator parity for X-Ray inspection
-        trace_steps = list(
-            trace_run_query("tagneed", index, docs_by_id, model="bm25")
-        )
-        assert len(trace_steps) >= 2
-        assert [step.step_index for step in trace_steps] == list(range(len(trace_steps)))
 
         # 2. Wallet toggle: mark one required document as owned and persist
         req_docs = [d for d in target_proc.required_doc_ids if d in taxonomy]

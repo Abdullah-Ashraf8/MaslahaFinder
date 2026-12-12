@@ -25,8 +25,6 @@ from ui.main_window import MainWindow, load_cairo_font
 from ui.prerequisite_view import PrerequisiteView
 from ui.search_view import SearchView
 from ui.wallet_panel import WalletPanel
-from ui.xray_panel import XRayPanel
-
 __all__ = [
     "install_utf8_exception_hook",
     "load_or_build_index",
@@ -116,12 +114,6 @@ def wire_main_window(
         taxonomy=taxonomy,
         owned_doc_ids=owned_doc_ids,
     )
-    xray_panel = XRayPanel(
-        index=index,
-        docs=docs,
-        taxonomy=taxonomy,
-        runner=window.run_async,
-    )
 
     window.set_tab_widget("search", search_view, "البحث الذكي", "Smart Search")
     window.set_tab_widget("wallet", wallet_panel, "محفظة المستندات", "My Documents Wallet")
@@ -131,8 +123,7 @@ def wire_main_window(
         "شجرة المتطلبات والتفاصيل",
         "Prerequisites & Details",
     )
-    window.set_tab_widget("xray", xray_panel, "مختبر التحليل (IR X-Ray)", "IR X-Ray Inspector")
-
+    
     # Sync initial wallet count in header badge
     window.update_wallet_count(owned_doc_ids)
 
@@ -158,57 +149,6 @@ def wire_main_window(
 
     search_view.procedure_selected.connect(_on_procedure_chosen)
 
-    # Live synchronization into IR X-Ray on Search completion
-    def _on_search_completed(
-        query: str,
-        model: str,
-        results: list[SearchResult],
-        filters: SearchFilters | None,
-        beta: float,
-    ) -> None:
-        xray_panel.set_search_results(results, model=model, query=query)
-        if query.strip():
-            trace_iter = trace_run_query(
-                query,
-                index,
-                docs_by_id,
-                model=model,  # type: ignore[arg-type]
-                owned_doc_ids=search_view.owned_doc_ids,
-                beta=beta,
-                filters=filters,
-                use_stemmer=index.use_stemmer,
-            )
-            xray_panel.load_trace(trace_iter, label=f"{model.upper()}: {query}")
-
-    search_view.search_completed.connect(_on_search_completed)
-
-    # Live synchronization into IR X-Ray on Rocchio relevance feedback
-    def _on_rocchio_completed(
-        query: str,
-        results: list[SearchResult],
-        delta_map: dict[str, tuple[float, float]],
-        relevant_ids: list[str],
-        non_relevant_ids: list[str],
-    ) -> None:
-        xray_panel.set_search_results(results, model="tfidf", query=query)
-        xray_panel.set_rocchio_delta(delta_map)
-        if query.strip():
-            trace_iter = trace_refine_with_feedback(
-                query,
-                index,
-                docs_by_id,
-                relevant_ids,
-                non_relevant_ids,
-                use_stemmer=index.use_stemmer,
-            )
-            xray_panel.load_trace(trace_iter, label=f"Rocchio: {query}")
-
-    search_view.rocchio_completed.connect(_on_rocchio_completed)
-
-    # Pre-populate PrerequisiteView and XRayPanel with real corpus data on startup
-    if docs:
-        default_proc = next((d for d in docs if d.required_doc_ids), docs[0])
-        prerequisite_view.set_procedure(default_proc)
 
     # Apply unified language across all mounted tabs
     window.retranslate_ui(window.current_language)
@@ -217,7 +157,6 @@ def wire_main_window(
         "search": search_view,
         "wallet": wallet_panel,
         "prerequisites": prerequisite_view,
-        "xray": xray_panel,
     }
 
 

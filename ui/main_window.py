@@ -59,7 +59,6 @@ _UI_STRINGS: dict[str, dict[str, str]] = {
         "tab_search": "البحث الذكي",
         "tab_wallet": "محفظة المستندات",
         "tab_prerequisites": "شجرة المتطلبات والتفاصيل",
-        "tab_xray": "مختبر التحليل (IR X-Ray)",
     },
     "en": {
         "window_title": "MaslahaFinder — Bilingual Egyptian Government & University Procedures IR",
@@ -75,7 +74,6 @@ _UI_STRINGS: dict[str, dict[str, str]] = {
         "tab_search": "Smart Search",
         "tab_wallet": "My Documents Wallet",
         "tab_prerequisites": "Prerequisites & Details",
-        "tab_xray": "IR X-Ray Inspector",
     },
 }
 
@@ -204,32 +202,6 @@ def build_global_stylesheet() -> str:
         border-bottom: 3px solid #0F766E;
     }
 
-    /* Sub-tabs (e.g., inside X-Ray panel) */
-    QTabWidget#xray_subtabs::pane {
-        border: 1px solid #CBD5E1;
-        border-radius: 8px;
-        background-color: #FFFFFF;
-        top: -1px;
-    }
-
-    QTabWidget#xray_subtabs > QTabBar::tab {
-        background-color: #F1F5F9;
-        color: #475569;
-        border: 1px solid #CBD5E1;
-        border-bottom: none;
-        border-top-left-radius: 6px;
-        border-top-right-radius: 6px;
-        padding: 7px 14px;
-        margin-right: 3px;
-        font-weight: 600;
-    }
-
-    QTabWidget#xray_subtabs > QTabBar::tab:selected {
-        background-color: #FFFFFF;
-        color: #0F766E;
-        font-weight: 700;
-        border-bottom: 3px solid #0F766E;
-    }
 
     /* ===== Elevated Cards & Containers ===== */
     QFrame#elevated_card,
@@ -237,11 +209,6 @@ def build_global_stylesheet() -> str:
     QFrame#wallet_summary_card,
     QFrame#detail_card,
     QFrame#search_controls_card,
-    QFrame#xray_toolbar_card {
-        background-color: #FFFFFF;
-        border: 1px solid #CBD5E1;
-        border-radius: 10px;
-    }
 
     QFrame#procedure_card {
         background-color: #FFFFFF;
@@ -666,7 +633,6 @@ class MainWindow(QMainWindow):
                 _UI_STRINGS["ar"]["tab_prerequisites"],
                 _UI_STRINGS["en"]["tab_prerequisites"],
             ),
-            ("xray", _UI_STRINGS["ar"]["tab_xray"], _UI_STRINGS["en"]["tab_xray"]),
         ]
         for key, label_ar, label_en in defaults:
             placeholder = QWidget(self.tabs)
@@ -728,9 +694,6 @@ class MainWindow(QMainWindow):
         """Switch to the Prerequisites & Details tab."""
         self.show_tab("prerequisites")
 
-    def show_xray_tab(self) -> None:
-        """Switch to the IR X-Ray Inspector tab."""
-        self.show_tab("xray")
 
     # ------------------------------------------------------------------ #
     # Bilingual RTL / LTR Switching
