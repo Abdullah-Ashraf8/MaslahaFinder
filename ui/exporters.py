@@ -37,6 +37,14 @@ __all__ = [
 DEFAULT_PORTAL_URL = "https://digital.gov.eg/"
 
 
+def _bilingual_pair(ar_text: str, en_text: str, fallback: str = "N/A") -> str:
+    ar_clean = (ar_text or "").strip()
+    en_clean = (en_text or "").strip()
+    if ar_clean and en_clean and ar_clean != en_clean:
+        return f"{ar_clean} / {en_clean}"
+    return ar_clean or en_clean or fallback
+
+
 def _render_markdown_tree(
     nodes: list[PrerequisiteNode],
     taxonomy: dict[str, DocTaxonomyItem],
@@ -72,11 +80,15 @@ def export_checklist_markdown(
     out_path = Path(path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
+    authority_display = _bilingual_pair(proc.authority, proc.authority_en, fallback="N/A")
+    fees_display = _bilingual_pair(proc.fees_and_time, proc.fees_and_time_en, fallback="N/A")
+    legal_display = _bilingual_pair(proc.legal_basis, proc.legal_basis_en, fallback="N/A")
+
     lines: list[str] = [
         f"# {proc.title_ar} — {proc.title_en}",
         "",
         f"- **Procedure ID:** `{proc.doc_id}`",
-        f"- **Authority / الجهة:** {proc.authority}",
+        f"- **Authority / الجهة:** {authority_display}",
         f"- **Channel / قناة التقديم:** {proc.channel}",
         f"- **Last Verified / آخر تحقق:** {proc.last_verified or 'N/A'}",
         f"- **Official Portal / البوابة الرسمية:** {proc.source_url or DEFAULT_PORTAL_URL}",
@@ -114,14 +126,23 @@ def export_checklist_markdown(
     if proc.steps:
         for idx, step in enumerate(proc.steps, start=1):
             lines.append(f"{idx}. {step}")
+        if proc.steps_en:
+            lines.append("")
+            lines.append("### Steps (English)")
+            lines.append("")
+            for idx, step_en in enumerate(proc.steps_en, start=1):
+                lines.append(f"{idx}. {step_en}")
+    elif proc.steps_en:
+        for idx, step_en in enumerate(proc.steps_en, start=1):
+            lines.append(f"{idx}. {step_en}")
     else:
         lines.append("1. Follow instructions at the issuing authority.")
     lines.append("")
 
     lines.append("## Fees, Time & Legal Basis / الرسوم والسند القانوني")
     lines.append("")
-    lines.append(f"- **Fees & Time:** {proc.fees_and_time or 'N/A'}")
-    lines.append(f"- **Legal Basis:** {proc.legal_basis or 'N/A'}")
+    lines.append(f"- **Fees & Time / الرسوم والمدة:** {fees_display}")
+    lines.append(f"- **Legal Basis / السند القانوني:** {legal_display}")
     lines.append("")
     lines.append("---")
     lines.append(f"*{DISCLAIMER_TEXT}*")
@@ -166,10 +187,23 @@ def export_checklist_pdf(
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
     cairo = load_cairo_font(10)
+    authority_display = _bilingual_pair(proc.authority, proc.authority_en, fallback="N/A")
+    fees_display = _bilingual_pair(proc.fees_and_time, proc.fees_and_time_en, fallback="N/A")
+    legal_display = _bilingual_pair(proc.legal_basis, proc.legal_basis_en, fallback="N/A")
+
+    steps_ar = proc.steps or ([] if proc.steps_en else ["Follow official instructions."])
     steps_html = "".join(
         f"<li style='margin-bottom:5px;'>{html.escape(step)}</li>"
-        for step in (proc.steps or ["Follow official instructions."])
+        for step in steps_ar
     )
+    steps_en_block = ""
+    if proc.steps_en:
+        steps_en_items = "".join(
+            f"<li style='margin-bottom:5px;'>{html.escape(step_en)}</li>"
+            for step_en in proc.steps_en
+        )
+        steps_en_block = f"<h3>Steps (English)</h3><ol>{steps_en_items}</ol>"
+
     tree_html = _render_html_tree(chain.tree, taxonomy)
 
     doc_html = f"""
@@ -206,6 +240,12 @@ def export_checklist_pdf(
           padding-bottom: 4px;
           margin-top: 16px;
         }}
+        h3 {{
+          color: #0F766E;
+          margin-top: 12px;
+          margin-bottom: 4px;
+          font-size: 11.5pt;
+        }}
         .footer {{
           margin-top: 20px;
           padding-top: 8px;
@@ -220,7 +260,7 @@ def export_checklist_pdf(
         <div style="font-size:15pt; font-weight:bold;">{html.escape(proc.title_ar)}</div>
         <div style="font-size:11pt; color:#CBD5E1;">{html.escape(proc.title_en)}</div>
         <div style="font-size:9.5pt; color:#99F6E4; margin-top:4px;">
-          {html.escape(proc.authority)} | {html.escape(proc.channel)} | Verified: {html.escape(proc.last_verified or 'N/A')}
+          {html.escape(authority_display)} | {html.escape(proc.channel)} | Verified: {html.escape(proc.last_verified or 'N/A')}
         </div>
       </div>
 
@@ -238,11 +278,12 @@ def export_checklist_pdf(
 
       <h2>Execution Steps / خطوات التنفيذ</h2>
       <ol>{steps_html}</ol>
+      {steps_en_block}
 
       <h2>Fees &amp; Legal Basis / الرسوم والسند القانوني</h2>
-      <p><strong>Fees &amp; Time:</strong> {html.escape(proc.fees_and_time or 'N/A')}</p>
-      <p><strong>Legal Basis:</strong> {html.escape(proc.legal_basis or 'N/A')}</p>
-      <p><strong>Official Portal:</strong> {html.escape(proc.source_url or DEFAULT_PORTAL_URL)}</p>
+      <p><strong>Fees &amp; Time / الرسوم والمدة:</strong> {html.escape(fees_display)}</p>
+      <p><strong>Legal Basis / السند القانوني:</strong> {html.escape(legal_display)}</p>
+      <p><strong>Official Portal / البوابة الرسمية:</strong> {html.escape(proc.source_url or DEFAULT_PORTAL_URL)}</p>
 
       <div class="footer">{html.escape(DISCLAIMER_TEXT)}</div>
     </body>

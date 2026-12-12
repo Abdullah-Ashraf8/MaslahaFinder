@@ -464,7 +464,10 @@ class ProcedureCard(QFrame):
             else self.result.ir_score
         )
         self.score_badge.setText(strings["score"].format(score=display_score))
-        self.authority_badge.setText(doc.authority)
+        authority_text = (
+            (doc.authority_en or doc.authority) if self._lang == "en" else doc.authority
+        )
+        self.authority_badge.setText(authority_text)
         self.channel_badge.setText(_format_channel(doc.channel, self._lang))
 
         if doc.fee_egp <= 0.0:
@@ -545,6 +548,7 @@ class SearchView(QWidget):
         self.owned_doc_ids: set[str] = set(owned_doc_ids or ())
         self._runner = runner
         self._lang: str = "ar"
+        self._authority_en_map: dict[str, str] = {}
 
         self._unfiltered_results: list[SearchResult] = []
         self.current_results: list[SearchResult] = []
@@ -805,6 +809,13 @@ class SearchView(QWidget):
         root.addWidget(self.scroll_area, stretch=1)
 
     def _populate_filter_options(self) -> None:
+        self._authority_en_map = {}
+        for d in self.docs:
+            auth_ar = d.authority.strip()
+            auth_en = (d.authority_en or "").strip()
+            if auth_ar and auth_en and auth_ar not in self._authority_en_map:
+                self._authority_en_map[auth_ar] = auth_en
+
         authorities = sorted({d.authority.strip() for d in self.docs if d.authority.strip()})
         # Canonical channel options: every individual component plus every canonical
         # compound (mode first), deduplicated regardless of stored order.
@@ -875,10 +886,18 @@ class SearchView(QWidget):
         self.model_combo.setCurrentIndex(max(0, idx))
         self.model_combo.blockSignals(False)
 
-        # Update Authority "All" label
+        # Update Authority "All" label and per-authority display text (preserving canonical userData)
         self.authority_combo.blockSignals(True)
         if self.authority_combo.count() > 0:
             self.authority_combo.setItemText(0, strings["all_authorities"])
+            for i in range(1, self.authority_combo.count()):
+                raw_auth = str(self.authority_combo.itemData(i) or "")
+                display_auth = (
+                    self._authority_en_map.get(raw_auth, raw_auth)
+                    if self._lang == "en"
+                    else raw_auth
+                )
+                self.authority_combo.setItemText(i, display_auth)
         self.authority_combo.blockSignals(False)
 
         # Update Channel labels

@@ -6,7 +6,7 @@
     "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 1,
-    "fee_egp": 39.0,
+    "fee_egp": 39,
     "required_doc_ids": ["doc_old_paper_birth_record", "doc_fee_receipt"],
     "steps": [
       "التوجه إلى أقرب سجل مدني مميكن أو ماكينة الأحوال المدنية الذكية أو الدخول إلى بوابة مصر الرقمية.",
@@ -16,7 +16,15 @@
     "fees_and_time": "39 جنيه مصري للإصدار الأول أو 19 جنيه للإصدارات التالية؛ الاستلام فوري بالسجل المدني أو خلال 3 أيام عبر البريد.",
     "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994 ولائحته التنفيذية",
     "source_url": "https://cso.moi.gov.eg/",
-    "last_verified": "2026-11-25"
+    "last_verified": "2026-11-25",
+    "authority_en": "Civil Status Sector - Ministry of Interior",
+    "steps_en": [
+      "Visit the nearest computerized Civil Registry office, smart Civil Status kiosk, or log in to the Digital Egypt portal.",
+      "Submit birth registry details (full quadruple name, mother's name, date and place of birth) or a copy of the paper birth certificate.",
+      "Pay the prescribed fee and collect the computerized birth certificate on the same day or via postal delivery."
+    ],
+    "fees_and_time_en": "39 EGP for first-time issuance or 19 EGP for subsequent copies; instant collection at the Civil Registry or within 3 days by post.",
+    "legal_basis_en": "Civil Status Law No. 143 of 1994 and its Executive Regulations"
   },
   {
     "doc_id": "proc_national_id_first",
@@ -25,7 +33,7 @@
     "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
     "channel": "In-Person",
     "processing_days": 15,
-    "fee_egp": 50.0,
+    "fee_egp": 50,
     "required_doc_ids": [
       "doc_birth_cert_computerized",
       "doc_national_id_form",
@@ -41,7 +49,16 @@
     "fees_and_time": "50 جنيه للاستمارة العادية (15 يوماً)، 125 جنيه للعاجلة (3 أيام)، 175 جنيه للمميزة VIP (24 ساعة).",
     "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994 وتعديلاته",
     "source_url": "https://cso.moi.gov.eg/",
-    "last_verified": "2026-11-25"
+    "last_verified": "2026-11-25",
+    "authority_en": "Civil Status Sector - Ministry of Interior",
+    "steps_en": [
+      "Purchase a National ID application form (Regular, Urgent, or VIP) from the Civil Registry office or post offices.",
+      "Attach the original computerized birth certificate, proof of residence, and a copy of the guarantor's National ID (father or a relative up to the fourth degree).",
+      "Attend the Civil Registry office with the guarantor (for applicants aged 15 and above) for photography and biometric fingerprinting.",
+      "Collect the National ID card from the Civil Registry according to the selected application tier."
+    ],
+    "fees_and_time_en": "50 EGP for Regular form (15 days), 125 EGP for Urgent (3 days), 175 EGP for VIP Express (24 hours).",
+    "legal_basis_en": "Civil Status Law No. 143 of 1994 and its amendments"
   },
   {
     "doc_id": "proc_national_id_renew",
@@ -50,7 +67,7 @@
     "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 7,
-    "fee_egp": 50.0,
+    "fee_egp": 50,
     "required_doc_ids": [
       "doc_old_national_id",
       "doc_national_id_form",
@@ -64,7 +81,15 @@
     "fees_and_time": "50 جنيه للاستمارة العادية (استلام خلال 7 إلى 15 يوماً) أو 175 جنيه للمستعجلة.",
     "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-26"
+    "last_verified": "2026-11-26",
+    "authority_en": "Civil Status Sector - Ministry of Interior",
+    "steps_en": [
+      "Purchase a National ID renewal form or apply online via the Digital Egypt portal if no personal data has changed.",
+      "Attach the expired or damaged ID card (or police loss report if lost) and proof of residence if updating the address.",
+      "Complete the photo session at the Civil Registry and collect the new card on the scheduled date."
+    ],
+    "fees_and_time_en": "50 EGP for Regular form (7 to 15 days) or 175 EGP for Urgent issuance.",
+    "legal_basis_en": "Civil Status Law No. 143 of 1994"
   },
   {
     "doc_id": "proc_uni_enrollment_cert",
@@ -73,7 +98,7 @@
     "authority": "إدارة شؤون الطلاب - الجامعات الحكومية المصرية",
     "channel": "In-Person / University Portal",
     "processing_days": 2,
-    "fee_egp": 35.0,
+    "fee_egp": 35,
     "required_doc_ids": [
       "doc_national_id",
       "doc_uni_id_card",
@@ -87,7 +112,15 @@
     "fees_and_time": "35 جنيه مصري للشهادة باللغة العربية؛ الاستلام خلال يومي عمل.",
     "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 ولائحته التنفيذية",
     "source_url": "https://cu.edu.eg/",
-    "last_verified": "2026-11-20"
+    "last_verified": "2026-11-20",
+    "authority_en": "Student Affairs Administration - Egyptian Public Universities",
+    "steps_en": [
+      "Visit the faculty Student Affairs counter, submit an enrollment certificate request, and specify the receiving entity (Recruitment Office, Social Insurance, or Embassy).",
+      "Present a copy of your National ID card, university student ID card, and current academic year tuition payment receipt.",
+      "Pay the certificate fee at the faculty treasury, have it stamped with the State Emblem seal, and collect it."
+    ],
+    "fees_and_time_en": "35 EGP for the Arabic certificate; issued within 2 business days.",
+    "legal_basis_en": "Universities Organization Law No. 49 of 1972 and its Executive Regulations"
   },
   {
     "doc_id": "proc_military_postpone_study",
@@ -96,7 +129,7 @@
     "authority": "إدارة التجنيد والتعبئة - وزارة الدفاع",
     "channel": "In-Person",
     "processing_days": 5,
-    "fee_egp": 40.0,
+    "fee_egp": 40,
     "required_doc_ids": [
       "doc_enrollment_cert",
       "doc_national_id",
@@ -113,7 +146,16 @@
     "fees_and_time": "40 جنيه مصري رسوم نماذج ودمغات التجنيد؛ الإنجاز خلال 5 أيام عمل.",
     "legal_basis": "قانون الخدمة العسكرية والوطنية رقم 127 لسنة 1980",
     "source_url": "https://tagneed.mod.gov.eg/",
-    "last_verified": "2026-11-28"
+    "last_verified": "2026-11-28",
+    "authority_en": "Recruitment and Mobilization Department - Ministry of Defense",
+    "steps_en": [
+      "Obtain and complete Form 2-Gond from the police station recruitment office or the faculty Student Affairs administration.",
+      "Attach Military Service Card Form 6-Gond, the certified university enrollment certificate, a copy of the National ID card, and two personal photos.",
+      "Submit the file to the faculty Student Affairs office for forwarding to the competent Recruitment and Mobilization Zone.",
+      "Receive the study military postponement decision valid until reaching age 28 or graduation."
+    ],
+    "fees_and_time_en": "40 EGP for recruitment forms and fiscal stamps; processed within 5 business days.",
+    "legal_basis_en": "Military and National Service Law No. 127 of 1980"
   },
   {
     "doc_id": "proc_uni_graduation_cert",
@@ -122,7 +164,7 @@
     "authority": "إدارة شؤون الخريجين - الجامعات الحكومية المصرية",
     "channel": "In-Person",
     "processing_days": 7,
-    "fee_egp": 150.0,
+    "fee_egp": 150,
     "required_doc_ids": [
       "doc_national_id",
       "doc_clearance_form",
@@ -136,7 +178,15 @@
     "fees_and_time": "150 جنيه مصري؛ الاستلام خلال 7 أيام عمل من اعتماد نتيجة البكالوريوس أو الليسانس.",
     "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 ولائحته التنفيذية",
     "source_url": "https://cu.edu.eg/",
-    "last_verified": "2026-11-20"
+    "last_verified": "2026-11-20",
+    "authority_en": "Graduate Affairs Administration - Egyptian Public Universities",
+    "steps_en": [
+      "Obtain all clearance signatures on the university clearance form from the library, youth welfare, student affairs, and university hostel.",
+      "Submit a copy of your National ID card and the certificate fee payment receipt to the faculty Graduate Affairs office.",
+      "Verify personal details, have the certificate stamped with the State Emblem seal, and collect it."
+    ],
+    "fees_and_time_en": "150 EGP; issued within 7 business days after official approval of Bachelor's or Licentiate results.",
+    "legal_basis_en": "Universities Organization Law No. 49 of 1972 and its Executive Regulations"
   },
   {
     "doc_id": "proc_uni_transcript",
@@ -145,7 +195,7 @@
     "authority": "إدارة شؤون الطلاب والخريجين - الجامعات الحكومية المصرية",
     "channel": "In-Person",
     "processing_days": 5,
-    "fee_egp": 100.0,
+    "fee_egp": 100,
     "required_doc_ids": [
       "doc_national_id",
       "doc_uni_id_card",
@@ -159,7 +209,15 @@
     "fees_and_time": "100 جنيه مصري للنسخة العربية؛ الاستلام خلال 5 أيام عمل.",
     "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972",
     "source_url": "https://cu.edu.eg/",
-    "last_verified": "2026-11-20"
+    "last_verified": "2026-11-20",
+    "authority_en": "Student and Graduate Affairs Administration - Egyptian Public Universities",
+    "steps_en": [
+      "Submit a request for a full academic transcript covering all academic years to the Student or Graduate Affairs administration.",
+      "Attach a copy of your National ID card, university student ID card, and the prescribed fee payment receipt.",
+      "Verify course grades and have the transcript officially stamped by the faculty and university."
+    ],
+    "fees_and_time_en": "100 EGP for the Arabic copy; issued within 5 business days.",
+    "legal_basis_en": "Universities Organization Law No. 49 of 1972"
   },
   {
     "doc_id": "proc_criminal_record",
@@ -168,7 +226,7 @@
     "authority": "الإدارة العامة لتحقيق الأدلة الجنائية - وزارة الداخلية",
     "channel": "In-Person / MOI Portal",
     "processing_days": 1,
-    "fee_egp": 70.0,
+    "fee_egp": 70,
     "required_doc_ids": [
       "doc_national_id",
       "doc_personal_photos",
@@ -183,7 +241,16 @@
     "fees_and_time": "70 جنيه مصري للاستمارة العاجلة و100 جنيه للمميزة؛ الاستلام خلال 24 ساعة.",
     "legal_basis": "قرار وزير الداخلية المنظم لإصدار صحف الحالة الجنائية",
     "source_url": "https://moi.gov.eg/",
-    "last_verified": "2026-11-27"
+    "last_verified": "2026-11-27",
+    "authority_en": "General Department of Criminal Evidence - Ministry of Interior",
+    "steps_en": [
+      "Visit the Criminal Evidence unit at the local police station, Civil Status mall branches, or apply online via the Ministry of Interior portal.",
+      "Purchase the criminal record application form and present the original valid National ID card and a personal photo.",
+      "Complete electronic ten-print fingerprinting and specify the entity to which the record is addressed.",
+      "Collect the criminal record certificate on the same day (urgent) or within 24 hours."
+    ],
+    "fees_and_time_en": "70 EGP for the Urgent form and 100 EGP for the VIP form; issued within 24 hours.",
+    "legal_basis_en": "Minister of Interior Decree regulating the issuance of Criminal Record Certificates"
   },
   {
     "doc_id": "proc_passport_first",
@@ -192,7 +259,7 @@
     "authority": "الإدارة العامة للجوازات والهجرة والجنسية - وزارة الداخلية",
     "channel": "In-Person",
     "processing_days": 7,
-    "fee_egp": 1110.0,
+    "fee_egp": 1110,
     "required_doc_ids": [
       "doc_national_id",
       "doc_military_postpone_cert",
@@ -209,7 +276,16 @@
     "fees_and_time": "1110 جنيه مصري للجواز العادي (7 أيام) أو 1450 جنيه للجواز المستعجل (24 ساعة).",
     "legal_basis": "القانون رقم 97 لسنة 1959 بشأن جوازات السفر وتعديلاته",
     "source_url": "https://enp.moi.gov.eg/",
-    "last_verified": "2026-11-29"
+    "last_verified": "2026-11-29",
+    "authority_en": "General Administration of Passports, Immigration and Nationality - Ministry of Interior",
+    "steps_en": [
+      "Visit the competent Passport Office corresponding to the residential address recorded on your National ID card.",
+      "Obtain Passport Application Form 29 free of charge and fill in your personal details in both Arabic and English.",
+      "Submit the original valid National ID card, military service status certificate, academic qualification certificate, and 3 recent white-background personal photos.",
+      "Pay the prescribed fees and collect the passport within 7 days (or 24 hours for an urgent passport)."
+    ],
+    "fees_and_time_en": "1,110 EGP for a regular passport (7 days) or 1,450 EGP for an urgent passport (24 hours).",
+    "legal_basis_en": "Passport Law No. 97 of 1959 and its amendments"
   },
   {
     "doc_id": "proc_marriage_cert_computerized",
@@ -218,7 +294,7 @@
     "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 1,
-    "fee_egp": 65.0,
+    "fee_egp": 65,
     "required_doc_ids": [
       "doc_national_id",
       "doc_old_marriage_contract",
@@ -232,7 +308,15 @@
     "fees_and_time": "65 جنيه مصري؛ الاستلام فوري بالسجل المدني أو خلال 3 أيام عبر البريد.",
     "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994",
     "source_url": "https://cso.moi.gov.eg/",
-    "last_verified": "2026-11-24"
+    "last_verified": "2026-11-24",
+    "authority_en": "Civil Status Sector - Ministry of Interior",
+    "steps_en": [
+      "Visit a computerized Civil Registry office or log in to the Digital Egypt portal.",
+      "Present your valid National ID card and a copy of the paper marriage contract registered at court.",
+      "Pay the prescribed fee and receive the computerized marriage certificate immediately."
+    ],
+    "fees_and_time_en": "65 EGP; instant issuance at the Civil Registry or within 3 days via postal delivery.",
+    "legal_basis_en": "Civil Status Law No. 143 of 1994"
   },
   {
     "doc_id": "proc_family_record",
@@ -241,7 +325,7 @@
     "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 3,
-    "fee_egp": 65.0,
+    "fee_egp": 65,
     "required_doc_ids": [
       "doc_national_id",
       "doc_marriage_cert_computerized",
@@ -256,7 +340,15 @@
     "fees_and_time": "65 جنيه مصري؛ الاستلام خلال 3 أيام عمل.",
     "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-26"
+    "last_verified": "2026-11-26",
+    "authority_en": "Civil Status Sector - Ministry of Interior",
+    "steps_en": [
+      "Purchase Family Record Application Form 40 from the Civil Registry or submit the request online via the Digital Egypt portal.",
+      "Attach a copy of your valid National ID card, computerized marriage certificate, and computerized birth certificates for all family members.",
+      "Complete Civil Status database verification and collect the computerized family record within 3 business days."
+    ],
+    "fees_and_time_en": "65 EGP; issued within 3 business days.",
+    "legal_basis_en": "Civil Status Law No. 143 of 1994"
   },
   {
     "doc_id": "proc_driving_license_private",
@@ -265,7 +357,7 @@
     "authority": "الإدارة العامة للمرور - وزارة الداخلية",
     "channel": "In-Person",
     "processing_days": 3,
-    "fee_egp": 1150.0,
+    "fee_egp": 1150,
     "required_doc_ids": [
       "doc_national_id",
       "doc_criminal_record",
@@ -283,7 +375,16 @@
     "fees_and_time": "1150 جنيه مصري شاملة الضريبة والتأمين الإجباري والكشف الطبي؛ الاستلام خلال 3 أيام.",
     "legal_basis": "قانون المرور رقم 66 لسنة 1973 وتعديلاته",
     "source_url": "https://traffic.moi.gov.eg/",
-    "last_verified": "2026-11-23"
+    "last_verified": "2026-11-23",
+    "authority_en": "General Traffic Department - Ministry of Interior",
+    "steps_en": [
+      "Visit the Traffic Unit corresponding to the residential address on your National ID card (applicants must be at least 18 years old).",
+      "Purchase Traffic Form 256 and submit a copy of your academic qualification, criminal record certificate, and 4 personal photos.",
+      "Complete the medical vision, internal medicine, and blood-type examinations inside the Traffic Unit.",
+      "Pass the theoretical traffic signs exam and practical driving test, pay taxes and fees, and collect the license."
+    ],
+    "fees_and_time_en": "1,150 EGP inclusive of tax, mandatory insurance, and medical exam; issued within 3 days.",
+    "legal_basis_en": "Traffic Law No. 66 of 1973 and its amendments"
   },
   {
     "doc_id": "proc_tax_card_new",
@@ -292,7 +393,7 @@
     "authority": "مصلحة الضرائب المصرية - وزارة المالية",
     "channel": "In-Person / ETA Portal",
     "processing_days": 5,
-    "fee_egp": 0.0,
+    "fee_egp": 0,
     "required_doc_ids": [
       "doc_national_id",
       "doc_lease_or_ownership_deed",
@@ -307,7 +408,15 @@
     "fees_and_time": "مجانية بدون رسوم حكومية؛ تصدر البطاقة الضريبية خلال 5 أيام عمل.",
     "legal_basis": "قانون الإجراءات الضريبية الموحد رقم 206 لسنة 2020",
     "source_url": "https://www.eta.gov.eg/",
-    "last_verified": "2026-11-22"
+    "last_verified": "2026-11-22",
+    "authority_en": "Egyptian Tax Authority - Ministry of Finance",
+    "steps_en": [
+      "Visit the competent Tax Office for your business location and submit an application to open a tax file.",
+      "Attach a copy of your valid National ID card, notarized lease contract or property deed, and a recent utility bill.",
+      "Complete the on-site premises inspection and obtain your Tax Registration Number and electronic tax card free of charge."
+    ],
+    "fees_and_time_en": "Free of government fees; electronic tax card is issued within 5 business days.",
+    "legal_basis_en": "Unified Tax Procedures Law No. 206 of 2020"
   },
   {
     "doc_id": "proc_chamber_commerce_license",
@@ -316,7 +425,7 @@
     "authority": "الاتحاد العام للغرف التجارية المصرية",
     "channel": "In-Person",
     "processing_days": 2,
-    "fee_egp": 250.0,
+    "fee_egp": 250,
     "required_doc_ids": [
       "doc_tax_card",
       "doc_national_id",
@@ -331,7 +440,15 @@
     "fees_and_time": "250 جنيه مصري (تتفاوت حسب رأس المال)؛ الاستلام خلال يومي عمل.",
     "legal_basis": "قانون الغرف التجارية رقم 189 لسنة 1951 وتعديلاته",
     "source_url": "https://www.fedcoc.org.eg/",
-    "last_verified": "2026-11-21"
+    "last_verified": "2026-11-21",
+    "authority_en": "Federation of Egyptian Chambers of Commerce",
+    "steps_en": [
+      "Visit the Chamber of Commerce headquarters in the governorate where your commercial activity is located.",
+      "Submit your electronic tax card, National ID card, premises lease or ownership deed, and utility bill.",
+      "Pay the annual membership subscription fee and collect the Chamber of Commerce practice certificate addressed to the Commercial Registry."
+    ],
+    "fees_and_time_en": "250 EGP (varies according to declared capital); issued within 2 business days.",
+    "legal_basis_en": "Chambers of Commerce Law No. 189 of 1951 and its amendments"
   },
   {
     "doc_id": "proc_commercial_register",
@@ -340,7 +457,7 @@
     "authority": "جهاز تنمية التجارة الداخلية - وزارة التموين والتجارة الداخلية",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 3,
-    "fee_egp": 300.0,
+    "fee_egp": 300,
     "required_doc_ids": [
       "doc_national_id",
       "doc_tax_card",
@@ -355,9 +472,16 @@
     "fees_and_time": "300 جنيه مصري شاملة رسوم القيد والمستخرج الرسمي؛ الاستلام خلال 3 أيام عمل.",
     "legal_basis": "قانون السجل التجاري رقم 34 لسنة 1976",
     "source_url": "https://www.itda.gov.eg/",
-    "last_verified": "2026-11-21"
+    "last_verified": "2026-11-21",
+    "authority_en": "Internal Trade Development Authority - Ministry of Supply and Internal Trade",
+    "steps_en": [
+      "Visit the Commercial Registry office at the Chamber of Commerce or book an appointment via the Digital Egypt portal.",
+      "Submit the Chamber of Commerce practice certificate, tax card, National ID card, and premises lease or ownership deed.",
+      "Pay the registration fees and obtain an official Commercial Register extract within 3 business days."
+    ],
+    "fees_and_time_en": "300 EGP inclusive of registration and official extract fees; issued within 3 business days.",
+    "legal_basis_en": "Commercial Register Law No. 34 of 1976"
   },
-
   {
     "doc_id": "proc_passport_renew",
     "title_ar": "تجديد جواز سفر مصري مميكن",
@@ -365,7 +489,7 @@
     "authority": "الإدارة العامة للجوازات والهجرة والجنسية - وزارة الداخلية",
     "channel": "In-Person",
     "processing_days": 7,
-    "fee_egp": 1110.0,
+    "fee_egp": 1110,
     "required_doc_ids": [
       "doc_passport",
       "doc_national_id",
@@ -381,7 +505,16 @@
     "fees_and_time": "1110 جنيه مصري للجواز العادي (7 أيام) أو 1450 جنيه للجواز المستعجل (24 ساعة).",
     "legal_basis": "القانون رقم 97 لسنة 1959 بشأن جوازات السفر وتعديلاته",
     "source_url": "https://enp.moi.gov.eg/",
-    "last_verified": "2026-11-29"
+    "last_verified": "2026-11-29",
+    "authority_en": "General Administration of Passports, Immigration and Nationality - Ministry of Interior",
+    "steps_en": [
+      "Visit the competent Passport Office corresponding to the residential address on your National ID card.",
+      "Complete Passport Application Form 29 free of charge and present your previous passport for inspection and cancellation.",
+      "Submit your original valid National ID card and 3 recent 4x6 white-background personal photos.",
+      "Pay the prescribed fees and collect the renewed passport within 7 days (or 24 hours for urgent service)."
+    ],
+    "fees_and_time_en": "1,110 EGP for a regular passport (7 days) or 1,450 EGP for an urgent passport (24 hours).",
+    "legal_basis_en": "Passport Law No. 97 of 1959 and its amendments"
   },
   {
     "doc_id": "proc_passport_lost_replacement",
@@ -390,7 +523,7 @@
     "authority": "الإدارة العامة للجوازات والهجرة والجنسية - وزارة الداخلية",
     "channel": "In-Person",
     "processing_days": 10,
-    "fee_egp": 1450.0,
+    "fee_egp": 1450,
     "required_doc_ids": [
       "doc_national_id",
       "doc_police_loss_report",
@@ -407,7 +540,16 @@
     "fees_and_time": "1450 جنيه مصري شاملة رسوم بدل الفاقد؛ الاستلام خلال 7 إلى 10 أيام عمل.",
     "legal_basis": "القانون رقم 97 لسنة 1959 بشأن جوازات السفر والقرارات الوزارية المنظمة",
     "source_url": "https://enp.moi.gov.eg/",
-    "last_verified": "2026-11-29"
+    "last_verified": "2026-11-29",
+    "authority_en": "General Administration of Passports, Immigration and Nationality - Ministry of Interior",
+    "steps_en": [
+      "File an official police loss report at the police station covering your residence, or present the damaged passport.",
+      "Visit the General Administration of Passports or competent passport office and complete Form 29.",
+      "Submit your original valid National ID card, police loss report, military service status document, and 3 white-background personal photos.",
+      "Pay the replacement fees and collect the new passport upon completion of security clearance."
+    ],
+    "fees_and_time_en": "1,450 EGP inclusive of lost-replacement fees; issued within 7 to 10 business days.",
+    "legal_basis_en": "Passport Law No. 97 of 1959 and its implementing ministerial decrees"
   },
   {
     "doc_id": "proc_mofa_doc_authentication",
@@ -416,7 +558,7 @@
     "authority": "مكاتب التصديقات والخدمات القنصلية - وزارة الخارجية المصرية",
     "channel": "In-Person",
     "processing_days": 1,
-    "fee_egp": 65.0,
+    "fee_egp": 65,
     "required_doc_ids": [
       "doc_national_id",
       "doc_graduation_cert",
@@ -431,7 +573,15 @@
     "fees_and_time": "65 جنيه مصري لكل مستند؛ التصديق فوري في نفس اليوم خلال ساعات العمل الرسمية.",
     "legal_basis": "لائحة الرسوم القنصلية والتصديقات بوزارة الخارجية المصرية",
     "source_url": "https://www.mfa.gov.eg/",
-    "last_verified": "2026-11-25"
+    "last_verified": "2026-11-25",
+    "authority_en": "Authentication and Consular Services Offices - Egyptian Ministry of Foreign Affairs",
+    "steps_en": [
+      "Ensure the original certificate or document has been pre-certified by the University Secretary-General or competent government authority.",
+      "Visit a Ministry of Foreign Affairs (MOFA) authentication office and present the original document and your National ID card.",
+      "Pay the authentication fee per seal, affix the consular authentication stamp, and collect the document on the same day."
+    ],
+    "fees_and_time_en": "65 EGP per document; authenticated immediately on the same day during official working hours.",
+    "legal_basis_en": "Consular Fees and Authentication Regulations of the Egyptian Ministry of Foreign Affairs"
   },
   {
     "doc_id": "proc_military_travel_permit",
@@ -440,7 +590,7 @@
     "authority": "إدارة التجنيد والتعبئة - وزارة الدفاع",
     "channel": "In-Person / Tagneed Portal",
     "processing_days": 2,
-    "fee_egp": 60.0,
+    "fee_egp": 60,
     "required_doc_ids": [
       "doc_national_id",
       "doc_military_postpone_cert",
@@ -456,7 +606,15 @@
     "fees_and_time": "60 جنيه مصري؛ يصدر الإذن خلال 24 إلى 48 ساعة عمل.",
     "legal_basis": "قانون الخدمة العسكرية والوطنية رقم 127 لسنة 1980",
     "source_url": "https://tagneed.mod.gov.eg/",
-    "last_verified": "2026-11-28"
+    "last_verified": "2026-11-28",
+    "authority_en": "Recruitment and Mobilization Department - Ministry of Defense",
+    "steps_en": [
+      "Submit an online travel permit request through the Recruitment and Mobilization Department website or visit the Recruitment Zone.",
+      "Attach a copy of your valid National ID card, military postponement certificate, university enrollment certificate, and passport copy.",
+      "Pay the prescribed fee and receive the travel permit electronically or in print prior to your travel date."
+    ],
+    "fees_and_time_en": "60 EGP; travel permit is issued within 24 to 48 business hours.",
+    "legal_basis_en": "Military and National Service Law No. 127 of 1980"
   },
   {
     "doc_id": "proc_military_exemption_cert",
@@ -465,7 +623,7 @@
     "authority": "إدارة التجنيد والتعبئة - وزارة الدفاع",
     "channel": "In-Person / Tagneed Portal",
     "processing_days": 5,
-    "fee_egp": 85.0,
+    "fee_egp": 85,
     "required_doc_ids": [
       "doc_national_id",
       "doc_birth_cert_computerized",
@@ -481,7 +639,15 @@
     "fees_and_time": "85 جنيه مصري؛ الاستلام خلال 3 إلى 5 أيام عمل من تاريخ تقديم الملف.",
     "legal_basis": "قانون الخدمة العسكرية والوطنية رقم 127 لسنة 1980 وتعديلاته",
     "source_url": "https://tagneed.mod.gov.eg/",
-    "last_verified": "2026-11-28"
+    "last_verified": "2026-11-28",
+    "authority_en": "Recruitment and Mobilization Department - Ministry of Defense",
+    "steps_en": [
+      "Prepare the computerized family record and computerized birth certificates of the father and siblings to substantiate family exemption grounds.",
+      "Apply at the competent Recruitment and Mobilization Zone with your National ID card, Form 6-Gond card, and personal photos.",
+      "Complete the recruitment committee document review and receive the computerized temporary or final exemption certificate."
+    ],
+    "fees_and_time_en": "85 EGP; issued within 3 to 5 business days from file submission.",
+    "legal_basis_en": "Military and National Service Law No. 127 of 1980 and its amendments"
   },
   {
     "doc_id": "proc_driving_license_renew",
@@ -490,7 +656,7 @@
     "authority": "الإدارة العامة للمرور - وزارة الداخلية",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 1,
-    "fee_egp": 615.0,
+    "fee_egp": 615,
     "required_doc_ids": [
       "doc_driving_license_private",
       "doc_national_id",
@@ -506,7 +672,15 @@
     "fees_and_time": "615 جنيه مصري شاملة الضريبة والتأمين والكشف الطبي؛ الاستلام في نفس اليوم.",
     "legal_basis": "قانون المرور رقم 66 لسنة 1973 ولائحته التنفيذية",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-26"
+    "last_verified": "2026-11-26",
+    "authority_en": "General Traffic Department - Ministry of Interior",
+    "steps_en": [
+      "Settle any traffic violations and obtain an electronic traffic clearance certificate via the Digital Egypt portal or Traffic Prosecution.",
+      "Complete the medical vision and internal medicine checkup and fill out Traffic Form 256 at the competent Traffic Unit.",
+      "Submit your previous license and valid National ID card, pay taxes, and collect the renewed license on the same day."
+    ],
+    "fees_and_time_en": "615 EGP inclusive of tax, insurance, and medical exam; same-day issuance.",
+    "legal_basis_en": "Traffic Law No. 66 of 1973 and its Executive Regulations"
   },
   {
     "doc_id": "proc_international_driving_permit",
@@ -515,7 +689,7 @@
     "authority": "نادي السيارات والرحلات المصري بالتنسيق مع الإدارة العامة للمرور",
     "channel": "In-Person",
     "processing_days": 1,
-    "fee_egp": 500.0,
+    "fee_egp": 500,
     "required_doc_ids": [
       "doc_driving_license_private",
       "doc_national_id",
@@ -530,7 +704,15 @@
     "fees_and_time": "500 جنيه مصري صالحة لمدة عام واحد؛ الاستلام فوري في نفس اليوم.",
     "legal_basis": "اتفاقية فيينا لحركة المرور على الطرق وقانون المرور المصري رقم 66 لسنة 1973",
     "source_url": "https://traffic.moi.gov.eg/",
-    "last_verified": "2026-11-23"
+    "last_verified": "2026-11-23",
+    "authority_en": "Automobile and Touring Club of Egypt in coordination with the General Traffic Department",
+    "steps_en": [
+      "Verify that your Egyptian private driving license is valid for at least one full year.",
+      "Visit the Automobile and Touring Club of Egypt in Cairo or Alexandria and present your driving license, passport, and National ID card.",
+      "Submit two personal photos, pay the prescribed fee, and collect the International Driving Permit booklet on the same day."
+    ],
+    "fees_and_time_en": "500 EGP valid for 1 year; immediate same-day issuance.",
+    "legal_basis_en": "Vienna Convention on Road Traffic and Egyptian Traffic Law No. 66 of 1973"
   },
   {
     "doc_id": "proc_death_cert_computerized",
@@ -539,7 +721,7 @@
     "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 1,
-    "fee_egp": 39.0,
+    "fee_egp": 39,
     "required_doc_ids": ["doc_national_id", "doc_fee_receipt"],
     "steps": [
       "التوجه إلى أقرب سجل مدني مميكن أو الدخول إلى بوابة مصر الرقمية.",
@@ -549,7 +731,15 @@
     "fees_and_time": "39 جنيه مصري للإصدار المميكن؛ الاستلام فوري بالسجل المدني أو خلال 3 أيام عبر البريد.",
     "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-26"
+    "last_verified": "2026-11-26",
+    "authority_en": "Civil Status Sector - Ministry of Interior",
+    "steps_en": [
+      "Visit the nearest computerized Civil Registry office or log in to the Digital Egypt portal.",
+      "Present the applicant's valid National ID card (a relative of the deceased up to the third degree) and the deceased's registry details.",
+      "Pay the prescribed fee and collect the computerized death certificate immediately at the Civil Registry or via postal delivery."
+    ],
+    "fees_and_time_en": "39 EGP for computerized issuance; instant at the Civil Registry or within 3 days by post.",
+    "legal_basis_en": "Civil Status Law No. 143 of 1994"
   },
   {
     "doc_id": "proc_power_of_attorney_general",
@@ -558,7 +748,7 @@
     "authority": "مصلحة الشهر العقاري والتوثيق - وزارة العدل",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 1,
-    "fee_egp": 46.0,
+    "fee_egp": 46,
     "required_doc_ids": ["doc_national_id", "doc_fee_receipt"],
     "steps": [
       "حجز موعد مسبق عبر بوابة مصر الرقمية أو التوجه إلى أحد فروع التوثيق المميكنة بالشهر العقاري.",
@@ -568,7 +758,15 @@
     "fees_and_time": "46 جنيه مصري للتوكيل العام أو الخاص؛ يتم التوثيق والاستلام في نفس الجلسة.",
     "legal_basis": "قانون التوثيق رقم 68 لسنة 1947 وتعديلاته",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-27"
+    "last_verified": "2026-11-27",
+    "authority_en": "Real Estate Publicity and Notarization Department - Ministry of Justice",
+    "steps_en": [
+      "Book an appointment online via the Digital Egypt portal or visit an automated Real Estate Publicity notarization branch.",
+      "Present the principal's original valid National ID card and full details of the agent (full name, National ID number, and capacity).",
+      "Review the power of attorney text on the notary's screen, sign the register, pay fees, and collect the notarized original."
+    ],
+    "fees_and_time_en": "46 EGP for a general or special power of attorney; notarized and delivered in the same session.",
+    "legal_basis_en": "Notarization Law No. 68 of 1947 and its amendments"
   },
   {
     "doc_id": "proc_uni_inter_transfer",
@@ -577,7 +775,7 @@
     "authority": "المجلس الأعلى للجامعات وإدارات شؤون الطلاب بالجامعات الحكومية",
     "channel": "In-Person / University Portal",
     "processing_days": 14,
-    "fee_egp": 250.0,
+    "fee_egp": 250,
     "required_doc_ids": [
       "doc_national_id",
       "doc_high_school_cert",
@@ -593,7 +791,15 @@
     "fees_and_time": "250 جنيه مصري رسوم طلب التحويل والمقاصة العلمية؛ البت في الطلب خلال 14 يوماً.",
     "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 وقرارات المجلس الأعلى للجامعات",
     "source_url": "https://scu.eg/",
-    "last_verified": "2026-11-20"
+    "last_verified": "2026-11-20",
+    "authority_en": "Supreme Council of Universities and Student Affairs Administrations at Public Universities",
+    "steps_en": [
+      "Submit an online or paper transfer request during the announced window prior to the academic year in accordance with geographic distribution rules.",
+      "Attach an official academic status statement and certified transcript from the current faculty, high school certificate copy, and National ID card.",
+      "Complete course credit equivalency review, pay transfer fees, and finalize enrollment at the receiving faculty."
+    ],
+    "fees_and_time_en": "250 EGP for transfer application and course equivalency review; decision issued within 14 days.",
+    "legal_basis_en": "Universities Organization Law No. 49 of 1972 and Supreme Council of Universities Decrees"
   },
   {
     "doc_id": "proc_uni_postgrad_enrollment",
@@ -602,7 +808,7 @@
     "authority": "إدارة الدراسات العليا والبحوث - الجامعات الحكومية المصرية",
     "channel": "In-Person / University Portal",
     "processing_days": 15,
-    "fee_egp": 300.0,
+    "fee_egp": 300,
     "required_doc_ids": [
       "doc_national_id",
       "doc_birth_cert_computerized",
@@ -620,7 +826,15 @@
     "fees_and_time": "300 جنيه مصري رسوم فتح ملف التقديم (بخلاف مصروفات الساعات المعتمدة)؛ البت خلال 15 يوماً.",
     "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 واللائحة الداخلية للدراسات العليا",
     "source_url": "https://cu.edu.eg/",
-    "last_verified": "2026-11-20"
+    "last_verified": "2026-11-20",
+    "authority_en": "Postgraduate Studies and Research Administration - Egyptian Public Universities",
+    "steps_en": [
+      "Register application details online via the faculty Postgraduate Studies portal during the announced admission period.",
+      "Submit the original Bachelor's degree certificate, academic transcript, computerized birth certificate, military service status, and National ID copy.",
+      "Obtain department and faculty council enrollment approval and pay the prescribed credit-hour tuition fees."
+    ],
+    "fees_and_time_en": "300 EGP application file-opening fee (excluding credit-hour tuition); admission decision within 15 days.",
+    "legal_basis_en": "Universities Organization Law No. 49 of 1972 and Internal Postgraduate Studies Bylaws"
   },
   {
     "doc_id": "proc_social_insurance_printout",
@@ -629,7 +843,7 @@
     "authority": "الهيئة القومية للتأمين الاجتماعي",
     "channel": "In-Person / NOSI Portal",
     "processing_days": 1,
-    "fee_egp": 0.0,
+    "fee_egp": 0,
     "required_doc_ids": ["doc_national_id", "doc_birth_cert_computerized"],
     "steps": [
       "التوجه إلى أقرب مكتب تأمينات اجتماعية تابع لمحل السكن أو الاستعلام عبر موقع الهيئة القومية للتأمين الاجتماعي.",
@@ -639,7 +853,15 @@
     "fees_and_time": "مجاني بدون رسوم؛ يُستخرج ويُعتمد في نفس اليوم خلال دقائق.",
     "legal_basis": "قانون التأمينات الاجتماعية والمعاشات رقم 148 لسنة 2019",
     "source_url": "https://nosi.gov.eg/",
-    "last_verified": "2026-11-24"
+    "last_verified": "2026-11-24",
+    "authority_en": "National Organization for Social Insurance",
+    "steps_en": [
+      "Visit the nearest Social Insurance office serving your residential area or inquire online via the National Organization for Social Insurance website.",
+      "Present your original valid National ID card and computerized birth certificate when generating an insurance number for the first time.",
+      "Print the social insurance contribution statement (insurance printout) and have it stamped by the office free of charge on the same day."
+    ],
+    "fees_and_time_en": "Free of charge; printed and certified on the same day within minutes.",
+    "legal_basis_en": "Social Insurance and Pensions Law No. 148 of 2019"
   },
   {
     "doc_id": "proc_ration_card_new",
@@ -648,7 +870,7 @@
     "authority": "وزارة التموين والتجارة الداخلية",
     "channel": "Digital Egypt / Citizen Service Office",
     "processing_days": 15,
-    "fee_egp": 50.0,
+    "fee_egp": 50,
     "required_doc_ids": [
       "doc_national_id",
       "doc_marriage_cert_computerized",
@@ -663,7 +885,15 @@
     "fees_and_time": "50 جنيه مصري رسوم إصدار البطاقة الذكية؛ الاستلام خلال 15 يوماً.",
     "legal_basis": "المرسوم بقانون رقم 95 لسنة 1945 والقرارات الوزارية المنظمة للبطاقات التموينية",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-26"
+    "last_verified": "2026-11-26",
+    "authority_en": "Ministry of Supply and Internal Trade",
+    "steps_en": [
+      "Log in to the Digital Egypt portal and select Supply Services (issue a new ration card or household separation).",
+      "Enter details from your National ID card, computerized marriage certificate, children's birth certificates, and electricity bill.",
+      "Complete eligibility review and collect the activated smart card from the local Supply Office within 15 days."
+    ],
+    "fees_and_time_en": "50 EGP smart card issuance fee; delivered within 15 days.",
+    "legal_basis_en": "Decree-Law No. 95 of 1945 and Ministerial Decrees regulating Ration Cards"
   },
   {
     "doc_id": "proc_comprehensive_health_insurance",
@@ -672,7 +902,7 @@
     "authority": "الهيئة العامة للتأمين الصحي الشامل",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 7,
-    "fee_egp": 0.0,
+    "fee_egp": 0,
     "required_doc_ids": [
       "doc_national_id",
       "doc_family_record",
@@ -688,7 +918,15 @@
     "fees_and_time": "مجاني لفتح الملف الطبي العائلي واستخراج البطاقة؛ الاستلام خلال 7 أيام.",
     "legal_basis": "قانون نظام التأمين الصحي الشامل رقم 2 لسنة 2018",
     "source_url": "https://uhia.gov.eg/",
-    "last_verified": "2026-11-23"
+    "last_verified": "2026-11-23",
+    "authority_en": "Universal Health Insurance Authority",
+    "steps_en": [
+      "Visit the nearest Primary Family Healthcare Unit affiliated with the Healthcare Authority or register via the Digital Egypt portal.",
+      "Submit your valid National ID card, computerized family record, children's birth certificates, and proof of residence.",
+      "Complete the comprehensive family medical checkup, open the family medical file, and receive the Universal Health Insurance card."
+    ],
+    "fees_and_time_en": "Free to open the family medical file and issue the card; delivered within 7 days.",
+    "legal_basis_en": "Universal Health Insurance System Law No. 2 of 2018"
   },
   {
     "doc_id": "proc_commercial_register_renew",
@@ -697,7 +935,7 @@
     "authority": "جهاز تنمية التجارة الداخلية - وزارة التموين والتجارة الداخلية",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 2,
-    "fee_egp": 200.0,
+    "fee_egp": 200,
     "required_doc_ids": [
       "doc_commercial_register",
       "doc_tax_card",
@@ -713,9 +951,16 @@
     "fees_and_time": "200 جنيه مصري شاملة رسوم التجديد والمستخرج الرسمي؛ الاستلام خلال يومي عمل.",
     "legal_basis": "قانون السجل التجاري رقم 34 لسنة 1976 وتعديلاته",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-26"
+    "last_verified": "2026-11-26",
+    "authority_en": "Internal Trade Development Authority - Ministry of Supply and Internal Trade",
+    "steps_en": [
+      "Book an appointment via the Digital Egypt portal or visit the competent Commercial Registry office in your governorate.",
+      "Submit the original Commercial Register, valid tax card, current-year Chamber of Commerce certificate, and National ID card.",
+      "Pay the renewal or amendment fees and collect the updated Commercial Register extract within 2 business days."
+    ],
+    "fees_and_time_en": "200 EGP inclusive of renewal and official extract fees; issued within 2 business days.",
+    "legal_basis_en": "Commercial Register Law No. 34 of 1976 and its amendments"
   },
-
   {
     "doc_id": "proc_uni_first_year_enrollment",
     "title_ar": "إجراءات القيد والتقديم للطلاب الجدد بالجامعات الحكومية",
@@ -723,7 +968,7 @@
     "authority": "إدارة شؤون الطلاب - الجامعات الحكومية المصرية",
     "channel": "In-Person / University Portal",
     "processing_days": 3,
-    "fee_egp": 250.0,
+    "fee_egp": 250,
     "required_doc_ids": [
       "doc_high_school_cert",
       "doc_birth_cert_computerized",
@@ -742,7 +987,16 @@
     "fees_and_time": "250 جنيه مصري رسوم فتح الملف والكشف الطبي (بخلاف المصروفات الدراسية)؛ يُستكمل القيد خلال 3 أيام.",
     "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 ولائحته التنفيذية",
     "source_url": "https://tansik.digital.gov.eg/",
-    "last_verified": "2026-11-20"
+    "last_verified": "2026-11-20",
+    "authority_en": "Student Affairs Administration - Egyptian Public Universities",
+    "steps_en": [
+      "Print the final nomination card from the electronic university coordination portal and report to Student Affairs at the assigned faculty.",
+      "Submit the original Thanaweya Amma high school certificate, original computerized birth certificate, National ID copy, and 6 recent personal photos.",
+      "Submit Military Service Card Form 6-Gond and complete Form 2-Gond for male students to obtain military postponement.",
+      "Complete the mandatory university medical exam, pay tuition fees, and collect your university student ID card."
+    ],
+    "fees_and_time_en": "250 EGP file-opening and medical checkup fee (excluding tuition); enrollment completed within 3 days.",
+    "legal_basis_en": "Universities Organization Law No. 49 of 1972 and its Executive Regulations"
   },
   {
     "doc_id": "proc_uni_excuse_deferral",
@@ -751,7 +1005,7 @@
     "authority": "إدارة شؤون الطلاب - الجامعات الحكومية المصرية",
     "channel": "In-Person",
     "processing_days": 7,
-    "fee_egp": 50.0,
+    "fee_egp": 50,
     "required_doc_ids": [
       "doc_national_id",
       "doc_uni_id_card",
@@ -766,7 +1020,15 @@
     "fees_and_time": "50 جنيه مصري رسوم طوابع وطلب إداري؛ يصدر قرار مجلس الكلية خلال 7 أيام عمل.",
     "legal_basis": "اللائحة التنفيذية لقانون تنظيم الجامعات رقم 49 لسنة 1972",
     "source_url": "https://cu.edu.eg/",
-    "last_verified": "2026-11-20"
+    "last_verified": "2026-11-20",
+    "authority_en": "Student Affairs Administration - Egyptian Public Universities",
+    "steps_en": [
+      "Submit a formal request to the Faculty Dean via Student Affairs for semester deferral or an official exam absence excuse.",
+      "Attach a copy of your National ID card, university student ID, enrollment certificate, and supporting evidence (medical report certified by a university or public hospital).",
+      "Present the request to the Education and Student Affairs Committee and Faculty Council for approval and academic record registration."
+    ],
+    "fees_and_time_en": "50 EGP administrative and stamp fees; Faculty Council decision issued within 7 business days.",
+    "legal_basis_en": "Executive Regulations of Universities Organization Law No. 49 of 1972"
   },
   {
     "doc_id": "proc_uni_grad_cert_duplicate",
@@ -775,7 +1037,7 @@
     "authority": "إدارة شؤون الخريجين - الجامعات الحكومية المصرية",
     "channel": "In-Person",
     "processing_days": 7,
-    "fee_egp": 200.0,
+    "fee_egp": 200,
     "required_doc_ids": [
       "doc_national_id",
       "doc_graduation_cert",
@@ -791,7 +1053,15 @@
     "fees_and_time": "200 جنيه مصري للشهادة باللغة الإنجليزية أو بدل الفاقد؛ الاستلام خلال 7 أيام عمل.",
     "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 ولائحته التنفيذية",
     "source_url": "https://cu.edu.eg/",
-    "last_verified": "2026-11-20"
+    "last_verified": "2026-11-20",
+    "authority_en": "Graduate Affairs Administration - Egyptian Public Universities",
+    "steps_en": [
+      "Submit an application to the faculty Graduate Affairs office requesting an English graduation certificate or a lost-certificate replacement.",
+      "Attach a copy of your valid National ID card, two personal photos, and a copy of the Arabic certificate (or police loss report for replacements).",
+      "Pay the prescribed fee at the faculty treasury, verify English name spelling against your passport, and collect the certified document."
+    ],
+    "fees_and_time_en": "200 EGP for an English certificate or duplicate replacement; issued within 7 business days.",
+    "legal_basis_en": "Universities Organization Law No. 49 of 1972 and its Executive Regulations"
   },
   {
     "doc_id": "proc_uni_hostel_application",
@@ -800,7 +1070,7 @@
     "authority": "الإدارة العامة للمدن الجامعية والتغذية - الجامعات الحكومية",
     "channel": "University Portal / In-Person",
     "processing_days": 10,
-    "fee_egp": 100.0,
+    "fee_egp": 100,
     "required_doc_ids": [
       "doc_national_id",
       "doc_guardian_id_copy",
@@ -817,7 +1087,15 @@
     "fees_and_time": "100 جنيه مصري رسوم التقديم والكشف الطبي (بخلاف الاشتراك الشهري للمدينة)؛ إعلان النتيجة خلال 10 أيام.",
     "legal_basis": "لائحة المدن الجامعية الصادرة عن المجلس الأعلى للجامعات",
     "source_url": "https://alzahraa.mans.edu.eg/",
-    "last_verified": "2026-11-21"
+    "last_verified": "2026-11-21",
+    "authority_en": "General Administration of University Hostels and Nutrition - Public Universities",
+    "steps_en": [
+      "Submit an online accommodation request on the Al-Zahraa University Hostels platform within the announced deadlines for new and returning students.",
+      "Print the application form, obtain Student Affairs certification of enrollment and grades, and attach proof of residence and guarantor ID copy.",
+      "Submit the paper file to the University Hostels Administration, pay housing fees, and collect the building assignment letter."
+    ],
+    "fees_and_time_en": "100 EGP application and medical checkup fee (excluding monthly hostel subscription); results announced within 10 days.",
+    "legal_basis_en": "University Hostels Bylaws issued by the Supreme Council of Universities"
   },
   {
     "doc_id": "proc_national_id_data_change",
@@ -826,7 +1104,7 @@
     "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
     "channel": "In-Person",
     "processing_days": 7,
-    "fee_egp": 50.0,
+    "fee_egp": 50,
     "required_doc_ids": [
       "doc_old_national_id",
       "doc_national_id_form",
@@ -842,7 +1120,15 @@
     "fees_and_time": "50 جنيه للاستمارة العادية (7 أيام) أو 125 جنيه للعاجلة (3 أيام) أو 175 جنيه للمميزة (24 ساعة).",
     "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994 وتعديلاته",
     "source_url": "https://cso.moi.gov.eg/",
-    "last_verified": "2026-11-25"
+    "last_verified": "2026-11-25",
+    "authority_en": "Civil Status Sector - Ministry of Interior",
+    "steps_en": [
+      "Purchase a National ID form from the Civil Registry or post office and have it endorsed by your employer or syndicate when changing profession.",
+      "Attach your previous ID card and official supporting documentation (graduation certificate for degree, marriage certificate for marital status, or utility bill for address).",
+      "Submit the documents and take a new photo at the Civil Registry, then collect the updated card per the chosen form tier."
+    ],
+    "fees_and_time_en": "50 EGP for Regular form (7 days), 125 EGP for Urgent (3 days), or 175 EGP for VIP (24 hours).",
+    "legal_basis_en": "Civil Status Law No. 143 of 1994 and its amendments"
   },
   {
     "doc_id": "proc_birth_cert_bilingual",
@@ -851,7 +1137,7 @@
     "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 3,
-    "fee_egp": 95.0,
+    "fee_egp": 95,
     "required_doc_ids": [
       "doc_birth_cert_computerized",
       "doc_national_id",
@@ -865,7 +1151,15 @@
     "fees_and_time": "95 جنيه مصري للشهادة المترجمة الواحدة؛ الاستلام خلال 3 أيام عمل أو في نفس اليوم بالمركز الرئيسي.",
     "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994 ولائحته التنفيذية",
     "source_url": "https://cso.moi.gov.eg/",
-    "last_verified": "2026-11-25"
+    "last_verified": "2026-11-25",
+    "authority_en": "Civil Status Sector - Ministry of Interior",
+    "steps_en": [
+      "Visit the Translated Documents Center at the Civil Status Sector in Abbassia or main governorate Civil Status centers.",
+      "Submit the original Arabic computerized birth certificate and National ID card, and specify the target language (English or French).",
+      "Pay the prescribed fee, verify the Latin transliteration of names, and collect the certified translated certificate."
+    ],
+    "fees_and_time_en": "95 EGP per translated certificate; issued within 3 business days or same day at the central office.",
+    "legal_basis_en": "Civil Status Law No. 143 of 1994 and its Executive Regulations"
   },
   {
     "doc_id": "proc_traffic_clearance_cert",
@@ -874,7 +1168,7 @@
     "authority": "النيابة العامة للمرور بالتنسيق مع بوابة مصر الرقمية",
     "channel": "Digital Egypt / In-Person",
     "processing_days": 1,
-    "fee_egp": 50.0,
+    "fee_egp": 50,
     "required_doc_ids": [
       "doc_driving_license_private",
       "doc_national_id",
@@ -888,7 +1182,15 @@
     "fees_and_time": "50 جنيه مصري رسوم إصدار الشهادة (بخلاف قيمة المخالفات المسددة)؛ تصدر فوراً في نفس اليوم.",
     "legal_basis": "قانون المرور رقم 66 لسنة 1973 وتعديلاته",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-26"
+    "last_verified": "2026-11-26",
+    "authority_en": "Traffic Public Prosecution in coordination with Digital Egypt Portal",
+    "steps_en": [
+      "Log in to the Digital Egypt portal or the Traffic Public Prosecution website and select Traffic Violations Inquiry and Payment.",
+      "Enter your driving or vehicle license details and National ID number, then pay any outstanding fines electronically.",
+      "Request the traffic clearance certificate online or from the competent Traffic Prosecution office and collect it on the same day."
+    ],
+    "fees_and_time_en": "50 EGP certificate issuance fee (excluding any settled traffic fines); issued immediately on the same day.",
+    "legal_basis_en": "Traffic Law No. 66 of 1973 and its amendments"
   },
   {
     "doc_id": "proc_driving_license_lost_replacement",
@@ -897,7 +1199,7 @@
     "authority": "الإدارة العامة للمرور - وزارة الداخلية",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 1,
-    "fee_egp": 350.0,
+    "fee_egp": 350,
     "required_doc_ids": [
       "doc_national_id",
       "doc_police_loss_report",
@@ -913,7 +1215,15 @@
     "fees_and_time": "350 جنيه مصري شاملة الرسوم والضرائب؛ الاستلام في نفس اليوم بوحدة المرور.",
     "legal_basis": "قانون المرور رقم 66 لسنة 1973 ولائحته التنفيذية",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-26"
+    "last_verified": "2026-11-26",
+    "authority_en": "General Traffic Department - Ministry of Interior",
+    "steps_en": [
+      "File a police loss report for the missing driving license or apply online via the Digital Egypt portal for a lost/damaged replacement.",
+      "Visit the Traffic Unit holding your license file and submit your valid National ID card, police loss report, and Traffic Form 256.",
+      "Pay the prescribed fees, verify file records, and collect the replacement license carrying the original expiration date."
+    ],
+    "fees_and_time_en": "350 EGP inclusive of fees and taxes; issued on the same day at the Traffic Unit.",
+    "legal_basis_en": "Traffic Law No. 66 of 1973 and its Executive Regulations"
   },
   {
     "doc_id": "proc_real_estate_contract_registration",
@@ -922,7 +1232,7 @@
     "authority": "مصلحة الشهر العقاري والتوثيق - وزارة العدل",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 30,
-    "fee_egp": 2000.0,
+    "fee_egp": 2000,
     "required_doc_ids": [
       "doc_national_id",
       "doc_lease_or_ownership_deed",
@@ -938,7 +1248,15 @@
     "fees_and_time": "2000 جنيه مصري متوسط رسوم التسجيل والرفع المساحي (تتدرج حسب المساحة)؛ البت خلال 30 يوماً.",
     "legal_basis": "قانون تنظيم الشهر العقاري رقم 114 لسنة 1946 المعدل بالقانون رقم 9 لسنة 2022",
     "source_url": "https://rern.gov.eg/",
-    "last_verified": "2026-11-27"
+    "last_verified": "2026-11-27",
+    "authority_en": "Real Estate Publicity and Notarization Department - Ministry of Justice",
+    "steps_en": [
+      "Submit a real estate registration request online or in person at the competent Real Estate Publicity office for the property location.",
+      "Attach the parties' National ID cards, prior title deed, recent utility bill, and the digital cadastral survey certificate.",
+      "Pay the statutory registration fees (capped at 3,900 EGP by area), complete contract review and recording, and collect the registered deed."
+    ],
+    "fees_and_time_en": "2,000 EGP average registration and cadastral survey fees (tiered by property area); finalized within 30 days.",
+    "legal_basis_en": "Real Estate Publicity Organization Law No. 114 of 1946 as amended by Law No. 9 of 2022"
   },
   {
     "doc_id": "proc_electricity_meter_new",
@@ -947,7 +1265,7 @@
     "authority": "الشركة القابضة لكهرباء مصر - وزارة الكهرباء والطاقة المتجددة",
     "channel": "EEHC Portal / In-Person",
     "processing_days": 14,
-    "fee_egp": 1850.0,
+    "fee_egp": 1850,
     "required_doc_ids": [
       "doc_national_id",
       "doc_lease_or_ownership_deed",
@@ -962,7 +1280,15 @@
     "fees_and_time": "1850 جنيه مصري متوسط قيمة المقايسة والعداد الأحادي السكني؛ التركيب خلال 14 يوماً من السداد.",
     "legal_basis": "قانون الكهرباء رقم 87 لسنة 2015 ولائحته التنفيذية",
     "source_url": "https://eservices.eehc.gov.eg/",
-    "last_verified": "2026-11-24"
+    "last_verified": "2026-11-24",
+    "authority_en": "Egyptian Electricity Holding Company - Ministry of Electricity and Renewable Energy",
+    "steps_en": [
+      "Submit a new electricity meter installation request on the Unified Electricity Services Platform and attach an exterior photo of the building.",
+      "Upload copies of your valid National ID card, notarized ownership deed or lease contract, and a utility bill or local district approval.",
+      "Complete the technical inspection, pay the installation estimate and prepaid meter cost, and receive the smart recharge card upon installation."
+    ],
+    "fees_and_time_en": "1,850 EGP average estimate and single-phase residential meter cost; installed within 14 days of payment.",
+    "legal_basis_en": "Electricity Law No. 87 of 2015 and its Executive Regulations"
   },
   {
     "doc_id": "proc_natural_gas_connection",
@@ -971,7 +1297,7 @@
     "authority": "الشركة المصرية القابضة للغازات الطبيعية (إيجاس) - وزارة البترول",
     "channel": "In-Person / Gas Company Portal",
     "processing_days": 21,
-    "fee_egp": 2160.0,
+    "fee_egp": 2160,
     "required_doc_ids": [
       "doc_national_id",
       "doc_lease_or_ownership_deed",
@@ -986,7 +1312,15 @@
     "fees_and_time": "2160 جنيه مصري في المناطق المخدومة بنظام المشروع (أو بنظام التقسيط)؛ التنفيذ خلال 21 يوماً.",
     "legal_basis": "قانون تنظيم أنشطة سوق الغاز رقم 196 لسنة 2017",
     "source_url": "https://www.egas.com.eg/",
-    "last_verified": "2026-11-24"
+    "last_verified": "2026-11-24",
+    "authority_en": "Egyptian Natural Gas Holding Company (EGAS) - Ministry of Petroleum",
+    "steps_en": [
+      "Visit the local natural gas distribution company office serving your residential district and apply for a domestic gas connection contract.",
+      "Present a copy of your valid National ID card, lease or ownership contract, and a recent electricity bill in the applicant's name.",
+      "Complete the technical unit survey and piping layout, pay the contract fee in cash or installments, and have the meter installed."
+    ],
+    "fees_and_time_en": "2,160 EGP in project-served areas (or via installment plans); completed within 21 days.",
+    "legal_basis_en": "Gas Market Activities Regulation Law No. 196 of 2017"
   },
   {
     "doc_id": "proc_tax_card_renew_amend",
@@ -995,7 +1329,7 @@
     "authority": "مصلحة الضرائب المصرية - وزارة المالية",
     "channel": "ETA Portal / In-Person",
     "processing_days": 5,
-    "fee_egp": 0.0,
+    "fee_egp": 0,
     "required_doc_ids": [
       "doc_tax_card",
       "doc_national_id",
@@ -1011,7 +1345,15 @@
     "fees_and_time": "مجانية بدون رسوم حكومية؛ تصدر البطاقة المجددة خلال 5 أيام عمل.",
     "legal_basis": "قانون الإجراءات الضريبية الموحد رقم 206 لسنة 2020",
     "source_url": "https://www.eta.gov.eg/",
-    "last_verified": "2026-11-22"
+    "last_verified": "2026-11-22",
+    "authority_en": "Egyptian Tax Authority - Ministry of Finance",
+    "steps_en": [
+      "Log in to the Egyptian Tax Authority portal or visit the competent tax office and submit a renewal or data amendment request.",
+      "Attach the original previous tax card, valid National ID card, Commercial Register extract, and updated premises contract.",
+      "Complete tax record review and receive the renewed or amended electronic tax card free of charge within 5 business days."
+    ],
+    "fees_and_time_en": "Free of government fees; renewed tax card is issued within 5 business days.",
+    "legal_basis_en": "Unified Tax Procedures Law No. 206 of 2020"
   },
   {
     "doc_id": "proc_sme_enterprise_classification",
@@ -1020,7 +1362,7 @@
     "authority": "جهاز تنمية المشروعات المتوسطة والصغيرة ومتناهية الصغر (MSMEDA)",
     "channel": "MSMEDA Portal / In-Person",
     "processing_days": 5,
-    "fee_egp": 100.0,
+    "fee_egp": 100,
     "required_doc_ids": [
       "doc_national_id",
       "doc_tax_card",
@@ -1035,7 +1377,15 @@
     "fees_and_time": "100 جنيه مصري رسوم إصدار شهادتي التصنيف والمزايا؛ الاستلام خلال 5 أيام عمل.",
     "legal_basis": "قانون تنمية المشروعات المتوسطة والصغيرة ومتناهية الصغر رقم 152 لسنة 2020",
     "source_url": "https://www.msmeda.org.eg/",
-    "last_verified": "2026-11-25"
+    "last_verified": "2026-11-25",
+    "authority_en": "Micro, Small and Medium Enterprises Development Agency (MSMEDA)",
+    "steps_en": [
+      "Apply online through the MSMEDA platform or visit the One-Stop-Shop unit at the regional branch.",
+      "Attach your National ID card, tax card, recent Commercial Register extract, and Chamber of Commerce practice certificate.",
+      "Declare annual turnover and capital to receive the Enterprise Classification Certificate and the Tax & Financing Incentives Certificate."
+    ],
+    "fees_and_time_en": "100 EGP issuance fee for both classification and incentives certificates; delivered within 5 business days.",
+    "legal_basis_en": "Micro, Small and Medium Enterprises Development Law No. 152 of 2020"
   },
   {
     "doc_id": "proc_military_service_completion_cert",
@@ -1044,7 +1394,7 @@
     "authority": "إدارة التجنيد والتعبئة - وزارة الدفاع",
     "channel": "Tagneed Portal / In-Person",
     "processing_days": 3,
-    "fee_egp": 85.0,
+    "fee_egp": 85,
     "required_doc_ids": [
       "doc_national_id",
       "doc_birth_cert_computerized",
@@ -1059,7 +1409,15 @@
     "fees_and_time": "85 جنيه مصري؛ الاستلام خلال 3 أيام عمل من تاريخ تقديم الطلب.",
     "legal_basis": "قانون الخدمة العسكرية والوطنية رقم 127 لسنة 1980",
     "source_url": "https://tagneed.mod.gov.eg/",
-    "last_verified": "2026-11-28"
+    "last_verified": "2026-11-28",
+    "authority_en": "Recruitment and Mobilization Department - Ministry of Defense",
+    "steps_en": [
+      "Submit an online request for a military service completion certificate or duplicate replacement via the Recruitment and Mobilization website.",
+      "Enter your triple military number and National ID number, and select the pickup location (Recruitment Zone or Citizen Service Complex).",
+      "Attend on the scheduled date with your original National ID card and a copy of your computerized birth certificate to collect the certificate."
+    ],
+    "fees_and_time_en": "85 EGP; issued within 3 business days from application date.",
+    "legal_basis_en": "Military and National Service Law No. 127 of 1980"
   },
   {
     "doc_id": "proc_notarized_signature_validity",
@@ -1068,7 +1426,7 @@
     "authority": "مصلحة الشهر العقاري والتوثيق - وزارة العدل",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 1,
-    "fee_egp": 35.0,
+    "fee_egp": 35,
     "required_doc_ids": [
       "doc_national_id",
       "doc_lease_or_ownership_deed",
@@ -1082,9 +1440,16 @@
     "fees_and_time": "35 جنيه مصري لإثبات التاريخ؛ يتم الإنجاز والاستلام في نفس اليوم.",
     "legal_basis": "قانون التوثيق رقم 68 لسنة 1947 ولائحته التنفيذية",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-27"
+    "last_verified": "2026-11-27",
+    "authority_en": "Real Estate Publicity and Notarization Department - Ministry of Justice",
+    "steps_en": [
+      "Book an online appointment via the Digital Egypt portal or visit the Real Estate Publicity office serving the property's district.",
+      "Present the original lease contract or private instrument signed by the parties along with the applicant's original valid National ID card.",
+      "Pay the date-authentication or signature-verification fee, register the document in the ledger, and receive it stamped on the same day."
+    ],
+    "fees_and_time_en": "35 EGP for date authentication; completed and returned on the same day.",
+    "legal_basis_en": "Notarization Law No. 68 of 1947 and its Executive Regulations"
   },
-
   {
     "doc_id": "proc_criminal_record_bilingual",
     "title_ar": "استخراج صحيفة الحالة الجنائية مترجمة وموجهة للخارج",
@@ -1092,7 +1457,7 @@
     "authority": "الإدارة العامة لتحقيق الأدلة الجنائية - وزارة الداخلية",
     "channel": "In-Person",
     "processing_days": 2,
-    "fee_egp": 120.0,
+    "fee_egp": 120,
     "required_doc_ids": [
       "doc_national_id",
       "doc_passport",
@@ -1109,7 +1474,16 @@
     "fees_and_time": "120 جنيه مصري للصحيفة المترجمة؛ الاستلام خلال 48 ساعة عمل.",
     "legal_basis": "قرار وزير الداخلية المنظم لإصدار صحف الحالة الجنائية المترجمة",
     "source_url": "https://moi.gov.eg/",
-    "last_verified": "2026-11-27"
+    "last_verified": "2026-11-27",
+    "authority_en": "General Department of Criminal Evidence - Ministry of Interior",
+    "steps_en": [
+      "Visit the General Department of Criminal Evidence in Abbassia or main computerized criminal record centers across governorates.",
+      "Present your original valid National ID card, passport (to match Latin name spelling), and a recent personal photo.",
+      "Complete electronic ten-print fingerprinting, select the target foreign language (English or French), and pay the prescribed fees.",
+      "Collect the translated criminal record certificate in preparation for Ministry of Foreign Affairs authentication."
+    ],
+    "fees_and_time_en": "120 EGP for the translated certificate; issued within 48 business hours.",
+    "legal_basis_en": "Minister of Interior Decree regulating the issuance of Translated Criminal Record Certificates"
   },
   {
     "doc_id": "proc_marriage_cert_bilingual",
@@ -1118,7 +1492,7 @@
     "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 3,
-    "fee_egp": 95.0,
+    "fee_egp": 95,
     "required_doc_ids": [
       "doc_marriage_cert_computerized",
       "doc_national_id",
@@ -1132,7 +1506,15 @@
     "fees_and_time": "95 جنيه مصري للوثيقة المترجمة؛ الاستلام خلال 3 أيام عمل.",
     "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994 ولائحته التنفيذية",
     "source_url": "https://cso.moi.gov.eg/",
-    "last_verified": "2026-11-25"
+    "last_verified": "2026-11-25",
+    "authority_en": "Civil Status Sector - Ministry of Interior",
+    "steps_en": [
+      "Visit the Translated Documents Center at the Civil Status Sector in Abbassia or main Civil Status centers.",
+      "Present the original Arabic computerized marriage certificate and the valid National ID card of either spouse.",
+      "Verify personal details and foreign-language name spellings, pay the fee, and collect the certified translated certificate."
+    ],
+    "fees_and_time_en": "95 EGP per translated certificate; issued within 3 business days.",
+    "legal_basis_en": "Civil Status Law No. 143 of 1994 and its Executive Regulations"
   },
   {
     "doc_id": "proc_death_cert_bilingual",
@@ -1141,7 +1523,7 @@
     "authority": "قطاع الأحوال المدنية - وزارة الداخلية",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 3,
-    "fee_egp": 95.0,
+    "fee_egp": 95,
     "required_doc_ids": [
       "doc_death_cert_computerized",
       "doc_national_id",
@@ -1155,7 +1537,15 @@
     "fees_and_time": "95 جنيه مصري للشهادة المترجمة؛ الاستلام خلال 3 أيام عمل.",
     "legal_basis": "قانون الأحوال المدنية رقم 143 لسنة 1994 ولائحته التنفيذية",
     "source_url": "https://cso.moi.gov.eg/",
-    "last_verified": "2026-11-25"
+    "last_verified": "2026-11-25",
+    "authority_en": "Civil Status Sector - Ministry of Interior",
+    "steps_en": [
+      "Visit the Translated Documents Center at the Civil Status Sector and present the original Arabic computerized death certificate.",
+      "Submit the applicant's valid National ID card and specify the required foreign language.",
+      "Pay the prescribed fee, review the translated certificate details, and collect the certified document."
+    ],
+    "fees_and_time_en": "95 EGP per translated certificate; issued within 3 business days.",
+    "legal_basis_en": "Civil Status Law No. 143 of 1994 and its Executive Regulations"
   },
   {
     "doc_id": "proc_inheritance_declaration",
@@ -1164,7 +1554,7 @@
     "authority": "محاكم الأسرة - وزارة العدل",
     "channel": "In-Person",
     "processing_days": 21,
-    "fee_egp": 150.0,
+    "fee_egp": 150,
     "required_doc_ids": [
       "doc_death_cert_computerized",
       "doc_national_id",
@@ -1180,7 +1570,15 @@
     "fees_and_time": "150 جنيه مصري رسوم قيد الدعوى والإعلانات والصور الرسمية؛ يصدر خلال 21 يوماً.",
     "legal_basis": "قانون تنظيم بعض أوضاع وإجراءات التقاضي في مسائل الأحوال الشخصية رقم 1 لسنة 2000",
     "source_url": "https://www.jp.gov.eg/",
-    "last_verified": "2026-11-24"
+    "last_verified": "2026-11-24",
+    "authority_en": "Family Courts - Ministry of Justice",
+    "steps_en": [
+      "Submit a petition for death and inheritance verification to the Chief Clerk of the Family Court having jurisdiction over the deceased's last residence.",
+      "Attach the original computerized death certificate, family record, birth certificates of minor heirs, and the applicant's National ID copy.",
+      "Notify heirs of the hearing date, present two witnesses before the judge to confirm legal heirs, pay fees, and collect an official copy of the declaration."
+    ],
+    "fees_and_time_en": "150 EGP for petition filing, summonses, and official copies; issued within 21 days.",
+    "legal_basis_en": "Law No. 1 of 2000 Regulating Litigation Procedures in Personal Status Matters"
   },
   {
     "doc_id": "proc_bank_account_opening",
@@ -1189,7 +1587,7 @@
     "authority": "البنوك العاملة في جمهورية مصر العربية تحت إشراف البنك المركزي المصري",
     "channel": "In-Person / Bank Portal",
     "processing_days": 1,
-    "fee_egp": 50.0,
+    "fee_egp": 50,
     "required_doc_ids": [
       "doc_national_id",
       "doc_birth_cert_computerized",
@@ -1204,7 +1602,15 @@
     "fees_and_time": "50 جنيه مصري (أو مجاناً خلال فعاليات الشمول المالي للبنك المركزي)؛ يُفعل الحساب في نفس اليوم.",
     "legal_basis": "قانون البنك المركزي والجهاز المصرفي رقم 194 لسنة 2020 وتعليمات الشمول المالي",
     "source_url": "https://www.cbe.org.eg/",
-    "last_verified": "2026-11-26"
+    "last_verified": "2026-11-26",
+    "authority_en": "Banks Operating in the Arab Republic of Egypt under the Supervision of the Central Bank of Egypt",
+    "steps_en": [
+      "Visit the nearest bank branch with your original valid National ID card (available from age 15 for youth accounts).",
+      "Present a university enrollment certificate (for students) or proof of income, plus a recent utility bill if your address differs from your ID.",
+      "Complete the account opening application and Know Your Customer (KYC) form, pay the account opening fee, and receive your IBAN."
+    ],
+    "fees_and_time_en": "50 EGP (or free during Central Bank Financial Inclusion campaigns); account activated on the same day.",
+    "legal_basis_en": "Central Bank and Banking Sector Law No. 194 of 2020 and Financial Inclusion Directives"
   },
   {
     "doc_id": "proc_professional_syndicate_registration",
@@ -1213,7 +1619,7 @@
     "authority": "النقابات المهنية المصرية (المهندسين، الأطباء، التجاريين، العلميين)",
     "channel": "In-Person / Syndicate Portal",
     "processing_days": 7,
-    "fee_egp": 500.0,
+    "fee_egp": 500,
     "required_doc_ids": [
       "doc_national_id",
       "doc_graduation_cert",
@@ -1231,7 +1637,15 @@
     "fees_and_time": "500 جنيه مصري متوسط رسوم القيد والاشتراك الأولي؛ الاستلام خلال 7 أيام عمل.",
     "legal_basis": "القوانين المنظمة للنقابات المهنية في جمهورية مصر العربية",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-22"
+    "last_verified": "2026-11-22",
+    "authority_en": "Egyptian Professional Syndicates (Engineers, Physicians, Commercials, Scientists)",
+    "steps_en": [
+      "Visit the general or regional syndicate headquarters in your governorate and obtain a membership registration and data form.",
+      "Submit the original provisional graduation certificate, academic transcript, criminal record certificate, military status document, and National ID card.",
+      "Pay the registration and first-year subscription fees and collect your syndicate membership card and registration certificate."
+    ],
+    "fees_and_time_en": "500 EGP average registration and initial subscription fee; issued within 7 business days.",
+    "legal_basis_en": "Laws Regulating Professional Syndicates in the Arab Republic of Egypt"
   },
   {
     "doc_id": "proc_public_service_exemption_cert",
@@ -1240,7 +1654,7 @@
     "authority": "الإدارة العامة للخدمة العامة - وزارة التضامن الاجتماعي",
     "channel": "In-Person / MOSS Portal",
     "processing_days": 5,
-    "fee_egp": 30.0,
+    "fee_egp": 30,
     "required_doc_ids": [
       "doc_national_id",
       "doc_graduation_cert",
@@ -1255,7 +1669,15 @@
     "fees_and_time": "30 جنيه مصري رسوم إدارية؛ تصدر الشهادة خلال 5 أيام عمل.",
     "legal_basis": "قانون الخدمة العامة للشباب رقم 76 لسنة 1973 وتعديلاته",
     "source_url": "https://www.moss.gov.eg/",
-    "last_verified": "2026-11-23"
+    "last_verified": "2026-11-23",
+    "authority_en": "General Department of Public Service - Ministry of Social Solidarity",
+    "steps_en": [
+      "Visit the Public Service Office at the Social Directorate covering the residential address on your National ID card.",
+      "Submit copies of your National ID card, graduation certificate, computerized birth certificate, and two personal photos.",
+      "Register a public service assignment or exemption request (for permanently exempted or deferred males) and collect the certified certificate."
+    ],
+    "fees_and_time_en": "30 EGP administrative fee; certificate issued within 5 business days.",
+    "legal_basis_en": "Youth Public Service Law No. 76 of 1973 and its amendments"
   },
   {
     "doc_id": "proc_vehicle_license_renew",
@@ -1264,7 +1686,7 @@
     "authority": "الإدارة العامة للمرور - وزارة الداخلية",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 1,
-    "fee_egp": 950.0,
+    "fee_egp": 950,
     "required_doc_ids": [
       "doc_national_id",
       "doc_driving_license_private",
@@ -1279,7 +1701,15 @@
     "fees_and_time": "950 جنيه مصري متوسط الضريبة والتأمين الإجباري والملصق الإلكتروني (حسب السعة اللترية)؛ الاستلام في نفس اليوم.",
     "legal_basis": "قانون المرور رقم 66 لسنة 1973 وتعديلاته",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-26"
+    "last_verified": "2026-11-26",
+    "authority_en": "General Traffic Department - Ministry of Interior",
+    "steps_en": [
+      "Settle all traffic fines and obtain an electronic traffic clearance certificate via the Digital Egypt portal.",
+      "Complete the technical vehicle inspection and verify the fire extinguisher and first-aid kit at the Traffic Unit (during scheduled inspection years).",
+      "Pay annual vehicle tax and mandatory insurance, present your National ID card and previous registration license, and collect the renewed license."
+    ],
+    "fees_and_time_en": "950 EGP average annual tax, mandatory insurance, and electronic sticker (varies by engine capacity); same-day issuance.",
+    "legal_basis_en": "Traffic Law No. 66 of 1973 and its amendments"
   },
   {
     "doc_id": "proc_vehicle_ownership_transfer",
@@ -1288,7 +1718,7 @@
     "authority": "مصلحة الشهر العقاري والإدارة العامة للمرور",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 2,
-    "fee_egp": 850.0,
+    "fee_egp": 850,
     "required_doc_ids": [
       "doc_national_id",
       "doc_driving_license_private",
@@ -1303,7 +1733,15 @@
     "fees_and_time": "850 جنيه مصري متوسط رسوم العقد المسجل ونقل القيد واللوحات؛ الإنجاز خلال يومين.",
     "legal_basis": "قانون المرور رقم 66 لسنة 1973 وقانون التوثيق رقم 68 لسنة 1947",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-26"
+    "last_verified": "2026-11-26",
+    "authority_en": "Real Estate Publicity Department and General Traffic Department",
+    "steps_en": [
+      "Execute a registered vehicle sale contract at the Real Estate Publicity office with both seller and buyer present or via a valid notarized power of attorney.",
+      "Obtain a traffic violations clearance certificate and pay the prescribed ownership transfer taxes and fees.",
+      "Visit the Traffic Unit serving the buyer's residence to surrender old license plates (if changing governorates) and collect the new vehicle registration license."
+    ],
+    "fees_and_time_en": "850 EGP average registered contract, title transfer, and license plate fees; completed within 2 days.",
+    "legal_basis_en": "Traffic Law No. 66 of 1973 and Notarization Law No. 68 of 1947"
   },
   {
     "doc_id": "proc_power_of_attorney_cancel",
@@ -1312,7 +1750,7 @@
     "authority": "مصلحة الشهر العقاري والتوثيق - وزارة العدل",
     "channel": "In-Person / Digital Egypt",
     "processing_days": 1,
-    "fee_egp": 46.0,
+    "fee_egp": 46,
     "required_doc_ids": [
       "doc_national_id",
       "doc_power_of_attorney",
@@ -1326,7 +1764,15 @@
     "fees_and_time": "46 جنيه مصري؛ يتم تحرير محضر الإلغاء واستلامه في نفس اليوم.",
     "legal_basis": "قانون التوثيق رقم 68 لسنة 1947 والقانون المدني المصري",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-27"
+    "last_verified": "2026-11-27",
+    "authority_en": "Real Estate Publicity and Notarization Department - Ministry of Justice",
+    "steps_en": [
+      "Visit a Real Estate Publicity notarization office with your original valid National ID card and a copy (or registry number and office code) of the power of attorney to be revoked.",
+      "Request a formal Power of Attorney Revocation Deed and verify all details on the notary's screen.",
+      "Pay the prescribed fee, sign the register, and collect the revocation deed to serve official notice on the agent via bailiff."
+    ],
+    "fees_and_time_en": "46 EGP; revocation deed is notarized and issued on the same day.",
+    "legal_basis_en": "Notarization Law No. 68 of 1947 and the Egyptian Civil Code"
   },
   {
     "doc_id": "proc_uni_military_education_course",
@@ -1335,7 +1781,7 @@
     "authority": "إدارة التربية العسكرية بالجامعات - قيادة قوات الدفاع الشعبي والعسكري",
     "channel": "University Portal / In-Person",
     "processing_days": 14,
-    "fee_egp": 0.0,
+    "fee_egp": 0,
     "required_doc_ids": [
       "doc_national_id",
       "doc_uni_id_card",
@@ -1350,7 +1796,15 @@
     "fees_and_time": "مجانية لطلاب الجامعات الحكومية؛ مدة الدورة 14 يوماً وتُسجل النتيجة فور اعتمادها.",
     "legal_basis": "القانون رقم 46 لسنة 1973 بشأن التربية العسكرية بمرحلتي التعليم الثانوي والعالي",
     "source_url": "https://cu.edu.eg/",
-    "last_verified": "2026-11-20"
+    "last_verified": "2026-11-20",
+    "authority_en": "University Military Education Department - Popular and Military Defense Forces Command",
+    "steps_en": [
+      "Register online for one of the scheduled military education courses announced on your university portal during the academic year.",
+      "Submit copies of your National ID card, university student ID card, and two personal photos to the university's Military Education Department.",
+      "Attend all sessions in the prescribed uniform throughout the two-week course and pass the written exam and research paper required for graduation."
+    ],
+    "fees_and_time_en": "Free for public university students; course duration is 14 days and pass status is recorded upon approval.",
+    "legal_basis_en": "Law No. 46 of 1973 on Military Education in Secondary and Higher Education Stages"
   },
   {
     "doc_id": "proc_uni_equivalence_foreign_degree",
@@ -1359,7 +1813,7 @@
     "authority": "الإدارة العامة لشؤون المعادلات - المجلس الأعلى للجامعات",
     "channel": "SCU Portal / In-Person",
     "processing_days": 30,
-    "fee_egp": 1500.0,
+    "fee_egp": 1500,
     "required_doc_ids": [
       "doc_national_id",
       "doc_passport",
@@ -1376,7 +1830,15 @@
     "fees_and_time": "1500 جنيه مصري لدرجة البكالوريوس أو الليسانس؛ يصدر قرار المعادلة خلال 30 يوماً.",
     "legal_basis": "قانون تنظيم الجامعات رقم 49 لسنة 1972 ولائحته التنفيذية",
     "source_url": "https://equivalency.scu.eg/",
-    "last_verified": "2026-11-21"
+    "last_verified": "2026-11-21",
+    "authority_en": "General Administration of Equivalencies - Supreme Council of Universities",
+    "steps_en": [
+      "Create an account on the Supreme Council of Universities Degree Equivalency e-portal and upload authenticated academic documents.",
+      "Attach the original graduation certificate and transcript authenticated by the Ministry of Foreign Affairs, high school certificate, passport copy, and National ID card.",
+      "Pay the equivalency fee online, book an appointment for original document verification at the Council headquarters, and collect the official equivalency decree."
+    ],
+    "fees_and_time_en": "1,500 EGP for a Bachelor's or Licentiate degree; equivalency decision issued within 30 days.",
+    "legal_basis_en": "Universities Organization Law No. 49 of 1972 and its Executive Regulations"
   },
   {
     "doc_id": "proc_ration_card_add_dependents",
@@ -1385,7 +1847,7 @@
     "authority": "وزارة التموين والتجارة الداخلية",
     "channel": "Digital Egypt",
     "processing_days": 15,
-    "fee_egp": 0.0,
+    "fee_egp": 0,
     "required_doc_ids": [
       "doc_national_id",
       "doc_marriage_cert_computerized",
@@ -1401,7 +1863,15 @@
     "fees_and_time": "مجانية عبر بوابة مصر الرقمية؛ تُفعل الإضافة خلال 15 يوماً بعد مراجعة قواعد الاستحقاق.",
     "legal_basis": "المرسوم بقانون رقم 95 لسنة 1945 والقرارات الوزارية المنظمة للبطاقات التموينية",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-26"
+    "last_verified": "2026-11-26",
+    "authority_en": "Ministry of Supply and Internal Trade",
+    "steps_en": [
+      "Log in to the Digital Egypt portal using the head-of-household account, select Supply Services, and choose Add Family Dependents.",
+      "Enter the National ID numbers of the spouse or children to be added and attach marriage certificate and computerized birth certificate details.",
+      "Confirm the request online and track activation status so ration entitlements begin the month following approval."
+    ],
+    "fees_and_time_en": "Free via the Digital Egypt portal; dependent addition is activated within 15 days after eligibility verification.",
+    "legal_basis_en": "Decree-Law No. 95 of 1945 and Ministerial Decrees regulating Ration Cards"
   },
   {
     "doc_id": "proc_passport_lost_abroad_laissez_passer",
@@ -1410,7 +1880,7 @@
     "authority": "البعثات الدبلوماسية والقنصلية - وزارة الخارجية المصرية",
     "channel": "In-Person / Consular Portal",
     "processing_days": 2,
-    "fee_egp": 350.0,
+    "fee_egp": 350,
     "required_doc_ids": [
       "doc_national_id",
       "doc_birth_cert_computerized",
@@ -1426,7 +1896,15 @@
     "fees_and_time": "ما يعادل 350 جنيه مصري (أو مجاناً في الحالات الإنسانية المعتمدة)؛ تصدر خلال 24 إلى 48 ساعة.",
     "legal_basis": "القانون رقم 97 لسنة 1959 بشأن جوازات السفر ولائحة البعثات القنصلية",
     "source_url": "https://www.mfa.gov.eg/",
-    "last_verified": "2026-11-25"
+    "last_verified": "2026-11-25",
+    "authority_en": "Diplomatic and Consular Missions - Egyptian Ministry of Foreign Affairs",
+    "steps_en": [
+      "Report the lost passport immediately to the nearest police station in your country of residence and obtain an official police loss report.",
+      "Visit the Egyptian Embassy or Consulate and present the police loss report along with proof of Egyptian nationality (National ID card or computerized birth certificate).",
+      "Submit two personal photos, pay the consular fee, and collect the emergency travel document (Laissez-Passer) valid for return to Egypt."
+    ],
+    "fees_and_time_en": "Equivalent of 350 EGP (or free in approved humanitarian cases); issued within 24 to 48 hours.",
+    "legal_basis_en": "Passport Law No. 97 of 1959 and Consular Missions Regulations"
   },
   {
     "doc_id": "proc_digital_egypt_account_verification",
@@ -1435,7 +1913,7 @@
     "authority": "وزارة الاتصالات وتكنولوجيا المعلومات بالتنسيق مع هيئة الرقابة الإدارية",
     "channel": "Digital Egypt",
     "processing_days": 1,
-    "fee_egp": 0.0,
+    "fee_egp": 0,
     "required_doc_ids": ["doc_national_id", "doc_birth_cert_computerized"],
     "steps": [
       "الدخول إلى الموقع الرسمي لبوابة مصر الرقمية واختيار إنشاء حساب جديد.",
@@ -1445,6 +1923,14 @@
     "fees_and_time": "مجانية بالكامل؛ يتم إنشاء وتفعيل الحساب فوراً في نفس اللحظة.",
     "legal_basis": "قانون مكافحة جرائم تقنية المعلومات رقم 175 لسنة 2018 واستراتيجية التحول الرقمي",
     "source_url": "https://digital.gov.eg/",
-    "last_verified": "2026-11-26"
+    "last_verified": "2026-11-26",
+    "authority_en": "Ministry of Communications and Information Technology in coordination with the Administrative Control Authority",
+    "steps_en": [
+      "Visit the official Digital Egypt portal website and select Create New Account.",
+      "Enter your 14-digit National ID number, the factory serial number printed at the bottom-left of the ID card, and your mother's first name as recorded on your birth certificate.",
+      "Enter a mobile phone number registered under your own National ID and verify the SMS OTP code to activate all digital government services immediately."
+    ],
+    "fees_and_time_en": "Completely free; account is created and activated instantaneously.",
+    "legal_basis_en": "Anti-Cyber and Information Technology Crimes Law No. 175 of 2018 and Digital Transformation Strategy"
   }
 ]

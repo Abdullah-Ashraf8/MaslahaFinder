@@ -489,7 +489,10 @@ class PrerequisiteView(QWidget):
             self.proc_title_label.setText(proc.title_en)
             self.proc_subtitle_label.setText(proc.title_ar)
 
-        self.authority_pill.setText(proc.authority)
+        authority_text = (
+            (proc.authority_en or proc.authority) if self._lang == "en" else proc.authority
+        )
+        self.authority_pill.setText(authority_text)
         self.authority_pill.show()
 
         if proc.last_verified:
@@ -543,17 +546,29 @@ class PrerequisiteView(QWidget):
         self.prereq_tree.expandAll()
 
         # Numbered Steps
-        if proc.steps:
-            lines = [f"{i}. {step}" for i, step in enumerate(proc.steps, start=1)]
+        active_steps = (proc.steps_en or proc.steps) if self._lang == "en" else proc.steps
+        if active_steps:
+            lines = [f"{i}. {step}" for i, step in enumerate(active_steps, start=1)]
             self.steps_body_label.setText("\n".join(lines))
         else:
             self.steps_body_label.setText(strings["no_steps"])
 
         # Fees & Time + Legal Basis
-        fees_text = proc.fees_and_time or f"{proc.fee_egp:.0f} EGP / {proc.processing_days} d"
+        raw_fees = (
+            (proc.fees_and_time_en or proc.fees_and_time)
+            if self._lang == "en"
+            else proc.fees_and_time
+        )
+        fees_text = raw_fees or f"{proc.fee_egp:.0f} EGP / {proc.processing_days} d"
         self.fees_time_detail_label.setText(f"{strings['fees_time_label']} {fees_text}")
+
+        raw_legal = (
+            (proc.legal_basis_en or proc.legal_basis)
+            if self._lang == "en"
+            else proc.legal_basis
+        )
         self.legal_basis_detail_label.setText(
-            f"{strings['legal_label']} {proc.legal_basis or '—'}"
+            f"{strings['legal_label']} {raw_legal or '—'}"
         )
 
     def _build_tree_item(self, node: PrerequisiteNode) -> QTreeWidgetItem:
@@ -573,7 +588,12 @@ class PrerequisiteView(QWidget):
             producer = self.docs_by_id.get(node.produced_by_proc_id)
             if producer is not None:
                 p_title = producer.title_ar if self._lang == "ar" else producer.title_en
-                issuer_text = f"{producer.authority} ({p_title})"
+                p_auth = (
+                    (producer.authority_en or producer.authority)
+                    if self._lang == "en"
+                    else producer.authority
+                )
+                issuer_text = f"{p_auth} ({p_title})"
             else:
                 issuer_text = node.produced_by_proc_id
         else:
