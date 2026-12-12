@@ -28,7 +28,7 @@ from ui.exporters import (
     open_official_portal,
     sanitize_portal_url,
 )
-from ui.main_window import D15_DISCLAIMER_TEXT
+from ui.main_window import DISCLAIMER_TEXT as D15_DISCLAIMER_TEXT
 
 
 @pytest.fixture(scope="module")
@@ -42,7 +42,7 @@ def qapp() -> QApplication:
 def _sample_military_chain(toy_docs, toy_taxonomy):
     docs_by_id = {d.doc_id: d for d in toy_docs}
     target = docs_by_id["proc_military_postpone"]
-    # Own doc_personal_photo so the checklist contains BOTH ✅ owned and ❌ missing icons
+    # Own doc_personal_photo so the checklist contains BOTH owned and missing markers
     chain = resolve_prerequisite_chain(
         target,
         {"doc_personal_photo"},
@@ -65,7 +65,7 @@ class TestMarkdownExporter:
 
         assert proc.title_ar in content
         assert proc.title_en in content
-        assert "✅" in content and "❌" in content
+        assert "[OWNED]" in content and "[MISSING]" in content
         assert str(chain.total_estimated_days) in content
         assert str(chain.total_sequential_days) in content
         assert f"{chain.total_estimated_fee_egp:.2f}" in content
@@ -178,10 +178,10 @@ class TestCsvExporter:
             rows = list(csv.DictReader(handle))
 
         assert len(rows) == 4  # 2 summary rows + 2 per-query rows
-        summary_rows = [r for r in rows if r["record_type"] == "summary"]
-        query_rows = [r for r in rows if r["record_type"] == "query"]
-        assert {r["model"] for r in summary_rows} == {"bm25", "tfidf"}
-        assert any(r["query_text"] == "تأجيل التجنيد للطلاب" for r in query_rows)
+        summary_rows = [r for r in rows if r["Section"] == "SUMMARY"]
+        query_rows = [r for r in rows if r["Section"] == "PER_QUERY"]
+        assert {r["Model"] for r in summary_rows} == {"bm25", "tfidf"}
+        assert any(r["Query Text"] == "تأجيل التجنيد للطلاب" for r in query_rows)
 
     def test_export_evaluation_csv_handles_empty_report(self, tmp_path: Path) -> None:
         empty_report = EvaluationReport(k=5)

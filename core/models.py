@@ -130,6 +130,10 @@ class ProcedureDoc(_DictMixin):
     legal_basis: str = ""
     source_url: str = ""
     last_verified: str = ""
+    authority_en: str = ""
+    steps_en: list[str] = field(default_factory=list)
+    fees_and_time_en: str = ""
+    legal_basis_en: str = ""
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> ProcedureDoc:
@@ -151,6 +155,10 @@ class ProcedureDoc(_DictMixin):
                     "legal_basis": str,
                     "source_url": str,
                     "last_verified": str,
+                    "authority_en": str,
+                    "steps_en": _str_list,
+                    "fees_and_time_en": str,
+                    "legal_basis_en": str,
                 },
             )
         )
@@ -480,7 +488,6 @@ class QueryMetrics(_DictMixin):
         )
 
 
-@dataclass
 @dataclass
 class EvaluationReport(_DictMixin):
     """Aggregate benchmark report across Boolean, TF-IDF, and BM25 models."""

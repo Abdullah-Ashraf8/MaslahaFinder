@@ -48,9 +48,9 @@ _PREREQ_STRINGS: dict[str, dict[str, str]] = {
         "col_doc": "المستند المطلوب",
         "col_status": "الحالة في المحفظة",
         "col_issuer": "الجهة المُصدِرة / الإجراء",
-        "status_owned": "✅ متوفر في المحفظة",
-        "status_missing": "❌ ناقص (مطلوب استخراجه)",
-        "status_cycle": "⚠️ تبعية دائرية",
+        "status_owned": "[متوفر] في المحفظة",
+        "status_missing": "[ناقص] مطلوب استخراجه",
+        "status_cycle": "[تنبيه] تبعية دائرية",
         "issuer_manual": "يُستخرج مباشرة من الجهة المختصة",
         "order_prefix": "الترتيب المقترح للتنفيذ: ",
         "order_none": "جميع المستندات متوفرة — يمكنك البدء في الإجراء الأساسي مباشرة.",
@@ -78,9 +78,9 @@ _PREREQ_STRINGS: dict[str, dict[str, str]] = {
         "col_doc": "Required Document",
         "col_status": "Wallet Status",
         "col_issuer": "Issuing Authority / Procedure",
-        "status_owned": "✅ Owned in Wallet",
-        "status_missing": "❌ Missing (Must Obtain)",
-        "status_cycle": "⚠️ Cycle Detected",
+        "status_owned": "[Owned] in Wallet",
+        "status_missing": "[Missing] Must obtain",
+        "status_cycle": "[Warning] Cycle Detected",
         "issuer_manual": "Obtain directly from issuing authority",
         "order_prefix": "Recommended Execution Order: ",
         "order_none": "All prerequisite documents are owned — proceed directly to the target procedure.",
@@ -433,7 +433,7 @@ class PrerequisiteView(QWidget):
         self.owned_doc_ids = set(owned_doc_ids)
         self.refresh()
 
-    def set_procedure(self, procedure: ProcedureDoc | str) -> None:
+    def set_procedure(self, procedure: ProcedureDoc | str) -> PrerequisiteChain | None:
         """Load ``procedure`` (or resolve by ``doc_id``) and compute its chain."""
         if isinstance(procedure, ProcedureDoc):
             self.current_procedure = procedure
@@ -441,6 +441,7 @@ class PrerequisiteView(QWidget):
         else:
             self.current_procedure = self.docs_by_id.get(str(procedure))
         self.refresh()
+        return self.current_chain
 
     def refresh(self) -> None:
         """Re-resolve prerequisite chain via ``retrieval.prerequisite_resolver``."""
@@ -449,9 +450,9 @@ class PrerequisiteView(QWidget):
         else:
             self.current_chain = resolve_prerequisite_chain(
                 self.current_procedure,
-                self.docs_by_id,
-                self.taxonomy,
                 self.owned_doc_ids,
+                self.taxonomy,
+                self.docs_by_id,
             )
         self._render_current()
 
@@ -474,8 +475,8 @@ class PrerequisiteView(QWidget):
             self.cost_kpi.value_label.setText("0")
             self.cycle_warning_banner.hide()
             self.prereq_tree.clear()
-            self.execution_order_label.setText(strings["order_none"])
-            self.steps_body_label.setText(strings["no_steps"])
+            self.execution_order_label.setText("")
+            self.steps_body_label.setText("")
             self.fees_time_detail_label.setText("")
             self.legal_basis_detail_label.setText("")
             return

@@ -393,6 +393,40 @@ def _load_json_procedures(json_path: Path) -> list[ProcedureDoc]:
     return valid_docs
 
 
+_TEXT_INTEGRITY_ALLOWED_SYMBOLS = frozenset(
+    " \n\r\t.,;:!?()[]{}<>/\\|@#%&*+=_~`^$'\"…—–-،؛؟•→←✓✕⚠"
+)
+
+
+def _text_integrity_penalty(doc: ProcedureDoc) -> int:
+    """Score extractor corruption so duplicate ``doc_id`` resolution can prefer clean text.
+
+    Penalises control/format characters and characters outside Arabic/ASCII scripts
+    (e.g. mojibake such as ``DŽ``, ``ƾ``, ``ǁ``, ``ǂ``).  Lower is better.
+    """
+    texts = [
+        doc.title_ar,
+        doc.title_en,
+        doc.authority,
+        doc.fees_and_time,
+        doc.legal_basis,
+        *doc.steps,
+    ]
+    penalty = 0
+    for text in texts:
+        for ch in text or "":
+            category = unicodedata.category(ch)
+            if category.startswith("C"):
+                penalty += 5
+            elif ch.isascii() or ch in _TEXT_INTEGRITY_ALLOWED_SYMBOLS:
+                continue
+            elif "\u0600" <= ch <= "\u06ff" or "\u0750" <= ch <= "\u077f":
+                continue
+            else:
+                penalty += 1
+    return penalty
+
+
 def load_corpus(corpus_dir: Path) -> list[ProcedureDoc]:
     """Load validated ``ProcedureDoc`` records from JSON, PDF, and DOCX files.
 
@@ -400,7 +434,8 @@ def load_corpus(corpus_dir: Path) -> list[ProcedureDoc]:
     * Processes ``procedures.json`` first, then other ``.json``, ``.pdf``, and
       ``.docx`` files in deterministic sorted order.
     * Logs warnings and skips malformed records or corrupted files.
-    * Deduplicates by ``doc_id`` (first seen wins) and returns ``[]`` when empty.
+    * Deduplicates by ``doc_id`` using text-integrity scoring (cleaner extraction wins)
+      and returns ``[]`` when empty.
     """
     directory = Path(corpus_dir)
     if not directory.is_dir():
@@ -448,19 +483,36 @@ def load_corpus(corpus_dir: Path) -> list[ProcedureDoc]:
         except Exception as exc:
             logger.warning("Skipping invalid/corrupted DOCX %s: %s", docx_path.name, exc)
 
-    results: list[ProcedureDoc] = []
-    seen_ids: set[str] = set()
+    selected: dict[str, ProcedureDoc] = {}
+    order: list[str] = []
     for doc in candidates:
-        if doc.doc_id in seen_ids:
-            logger.warning(
-                "Duplicate doc_id %r encountered during corpus ingestion; keeping first occurrence",
-                doc.doc_id,
-            )
+        previous = selected.get(doc.doc_id)
+        if previous is None:
+            selected[doc.doc_id] = doc
+            order.append(doc.doc_id)
             continue
-        seen_ids.add(doc.doc_id)
-        results.append(doc)
 
-    return results
+        previous_penalty = _text_integrity_penalty(previous)
+        candidate_penalty = _text_integrity_penalty(doc)
+        if candidate_penalty < previous_penalty:
+            logger.warning(
+                "Duplicate doc_id %r encountered during corpus ingestion; keeping cleaner "
+                "text extraction (penalty %d -> %d)",
+                doc.doc_id,
+                previous_penalty,
+                candidate_penalty,
+            )
+            selected[doc.doc_id] = doc
+        else:
+            logger.warning(
+                "Duplicate doc_id %r encountered during corpus ingestion; keeping existing "
+                "text extraction (penalty %d <= %d)",
+                doc.doc_id,
+                previous_penalty,
+                candidate_penalty,
+            )
+
+    return [selected[doc_id] for doc_id in order]
 
 
 def load_taxonomy(taxonomy_path: Path) -> dict[str, DocTaxonomyItem]:

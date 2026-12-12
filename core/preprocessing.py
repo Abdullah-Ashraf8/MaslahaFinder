@@ -323,13 +323,23 @@ def _get_synonym_groups() -> tuple[frozenset[str], ...]:
 
 
 def _is_franco_candidate(token: str) -> bool:
-    """Return True if token is an ASCII Latin or mixed Latin+digit Arabizi candidate.
+    """Return True only for tokens that are genuinely Franco-Arabic (Arabizi).
 
-    Pure numbers (e.g., '143', '1994') return False so digits are never mapped to letters (D8).
+    Pure numbers (e.g., '143', '1994') return False so digits are never mapped to
+    letters (D8).  Pure English words are also left untouched unless they are an
+    explicit Franco mapping (e.g. ``passport``, ``tagneed``) or contain an
+    Arabizi digit (e.g. ``7ala``); otherwise transliterating every Latin word
+    corrupts ordinary English queries such as ``renewal`` or ``criminal record``.
     """
     if not token or not _LATIN_WORD_RE.fullmatch(token):
         return False
-    return any("a" <= ch <= "z" for ch in token)
+    if not any("a" <= ch <= "z" for ch in token):
+        return False
+
+    word_map, _digraphs, _char_map = _get_franco_resources()
+    if token in word_map:
+        return True
+    return any(ch in "2356789" for ch in token)
 
 
 def _transliterate_franco_token(token: str) -> list[str]:
@@ -437,6 +447,11 @@ def _expand_query_synonyms(
                     member_to_groups.setdefault(key, []).append(group)
 
     for tok in stemmed_tokens:
+        # English queries already match the bilingual English index fields; expanding
+        # them through Arabic concept groups adds generic terms (e.g. "certificate"
+        # pulls in marriage/graduation/death groups) and destroys ranking precision.
+        if not _ARABIC_WORD_RE.fullmatch(tok):
+            continue
         for group in member_to_groups.get(tok, ()):
             for candidate_phrase in group:
                 for sub_tok in _TOKEN_RE.findall(candidate_phrase):

@@ -50,6 +50,8 @@ __all__ = [
     "filter_results",
     "build_snippet",
     "highlight_spans",
+    "split_channel",
+    "suggest_query_correction",
 ]
 
 _VALID_MODELS: frozenset[str] = frozenset({"boolean", "tfidf", "bm25"})
@@ -183,6 +185,10 @@ def _suggest_vocab_term(
     return best_term
 
 
+_LATIN_ONLY_RE = re.compile(r"[A-Za-z]+")
+_ARABIC_ONLY_RE = re.compile(r"[\u0621-\u064A]+")
+
+
 def _attempt_typo_correction(
     query: str,
     index: InvertedIndexProtocol,
@@ -190,52 +196,47 @@ def _attempt_typo_correction(
     use_stemmer: bool,
     max_distance: int = 2,
 ) -> tuple[str | None, dict[str, str]]:
-    """Attempt deterministic vocabulary-based typo recovery when initial search returns 0 hits."""
+    """Script-aware vocabulary typo recovery.
+
+    Latin tokens are only ever corrected against Latin vocabulary terms and Arabic
+    tokens only against Arabic terms, so an English typo (``pasport``) can never be
+    "corrected" into an unrelated Arabic word.  Query operators are left untouched.
+    """
     vocab = index.vocabulary()
     if not vocab:
         return None, {}
 
-    processed_pairs = preprocess_text(
-        query,
-        use_stemmer=use_stemmer,
-        expand_synonyms=False,
-        is_query=True,
-    )
-    candidate_tokens = [tok for tok, _w in processed_pairs if tok]
-
-    # Also inspect raw normalized tokens in case Latin/English tokens were transliterated
-    raw_tokens = _WORD_TOKEN_RE.findall(normalize_arabic(query))
+    latin_vocab = {t for t in vocab if _LATIN_ONLY_RE.fullmatch(t)}
+    arabic_vocab = {t for t in vocab if _ARABIC_ONLY_RE.fullmatch(t)}
+    operators = {"AND", "OR", "NOT"}
 
     replacements: dict[str, str] = {}
     corrected_terms: list[str] = []
-
-    for tok in candidate_tokens:
-        if tok in vocab:
+    for tok in _WORD_TOKEN_RE.findall(normalize_arabic(query)):
+        if tok.upper() in operators or tok.isdigit() or len(tok) < 4:
             corrected_terms.append(tok)
             continue
-        suggestion = _suggest_vocab_term(tok, vocab, index, max_distance=max_distance)
-        if suggestion is not None and suggestion != tok:
+        if _LATIN_ONLY_RE.fullmatch(tok):
+            pool, probe = latin_vocab, tok.lower()
+        elif _ARABIC_ONLY_RE.fullmatch(tok):
+            pool, probe = arabic_vocab, tok
+        else:
+            corrected_terms.append(tok)
+            continue
+        if probe in vocab:
+            corrected_terms.append(tok)
+            continue
+        suggestion = _suggest_vocab_term(
+            probe, pool, index, max_distance=min(max_distance, max(1, len(probe) // 3))
+        )
+        if suggestion is not None and suggestion != probe:
             replacements[tok] = suggestion
             corrected_terms.append(suggestion)
         else:
             corrected_terms.append(tok)
 
     if not replacements:
-        raw_corrected: list[str] = []
-        for tok in raw_tokens:
-            if tok in vocab:
-                raw_corrected.append(tok)
-                continue
-            suggestion = _suggest_vocab_term(tok, vocab, index, max_distance=max_distance)
-            if suggestion is not None and suggestion != tok:
-                replacements[tok] = suggestion
-                raw_corrected.append(suggestion)
-        if replacements:
-            corrected_terms = raw_corrected
-
-    if not replacements or not corrected_terms:
         return None, {}
-
     return " ".join(corrected_terms), replacements
 
 
@@ -297,6 +298,23 @@ def _attach_snippets(
 # --------------------------------------------------------------------------- #
 # Public Filtering, Highlighting & Snippet Helpers
 # --------------------------------------------------------------------------- #
+def split_channel(channel: str) -> frozenset[str]:
+    """Split a compound channel (``"In-Person / Digital Egypt"``) into its components."""
+    return frozenset(
+        part.strip() for part in str(channel or "").split("/") if part.strip()
+    )
+
+
+def suggest_query_correction(
+    query: str,
+    index: InvertedIndexProtocol,
+    *,
+    use_stemmer: bool = True,
+) -> tuple[str | None, dict[str, str]]:
+    """Public, script-aware typo suggestion: ``(corrected_query, replacements)``."""
+    return _attempt_typo_correction(query, index, use_stemmer=use_stemmer)
+
+
 def filter_results(
     results: list[SearchResult],
     filters: SearchFilters,
@@ -317,9 +335,10 @@ def filter_results(
     norm_authorities = {
         normalize_arabic(a).strip() for a in filters.authorities if str(a).strip()
     }
-    norm_channels = {
-        normalize_arabic(c).strip() for c in filters.channels if str(c).strip()
-    }
+    selected_channel_sets = [
+        split_channel(c) for c in filters.channels if str(c).strip()
+    ]
+    selected_channel_sets = [c for c in selected_channel_sets if c]
 
     filtered: list[SearchResult] = []
     for res in results:
@@ -330,19 +349,11 @@ def filter_results(
             if doc.authority not in filters.authorities and doc_auth not in norm_authorities:
                 continue
 
-        if norm_channels:
-            raw_chan = doc.channel.strip()
-            full_norm = normalize_arabic(raw_chan).strip()
-            parts_norm = {
-                normalize_arabic(part).strip()
-                for part in raw_chan.split("/")
-                if part.strip()
-            }
-            if (
-                raw_chan not in filters.channels
-                and full_norm not in norm_channels
-                and not (parts_norm & norm_channels)
-            ):
+        if selected_channel_sets:
+            doc_parts = split_channel(doc.channel)
+            # A selection matches when ALL of its components are present on the doc,
+            # regardless of the order stored in the data ("A / B" == "B / A").
+            if not any(sel <= doc_parts for sel in selected_channel_sets):
                 continue
 
         if filters.max_days is not None and doc.processing_days > filters.max_days:

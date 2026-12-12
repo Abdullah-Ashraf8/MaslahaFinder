@@ -11,7 +11,7 @@ import html
 from collections.abc import Callable
 from typing import Any
 
-from PySide6.QtCore import Qt, QStringListModel, Signal
+from PySide6.QtCore import QStringListModel, Qt, QTimer, Signal
 from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import (
     QComboBox,
@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import DocTaxonomyItem, InvertedIndexProtocol, ProcedureDoc, SearchResult
-from core.preprocessing import PrefixTrie, build_trie, suggest_correction
+from core.autocomplete import PrefixTrie, build_trie
 from retrieval.engine import (
     SearchFilters,
     build_snippet,
@@ -39,6 +39,8 @@ from retrieval.engine import (
     highlight_spans,
     refine_with_feedback,
     run_query,
+    split_channel,
+    suggest_query_correction,
 )
 
 __all__ = [
@@ -46,20 +48,63 @@ __all__ = [
     "SearchView",
 ]
 
-_CHANNEL_LABELS: dict[str, tuple[str, str]] = {
-    "Online": ("إلكتروني (بوابة مصر الرقمية)", "Online Portal"),
-    "In-Person": ("حضوري (مقر الجهة)", "In-Person"),
-    "Hybrid": ("مختلط (إلكتروني وحضوري)", "Hybrid"),
+_MODE_LABELS: dict[str, tuple[str, str]] = {
+    "In-Person": ("حضوري", "In-Person"),
+    "Online": ("إلكتروني", "Online"),
+    "Hybrid": ("مختلط", "Hybrid"),
 }
+
+# Provider/portal components (ar, en).  Arabic wording should be reviewed by a native
+# reviewer before release.
+_PROVIDER_LABELS: dict[str, tuple[str, str]] = {
+    "Digital Egypt": ("مصر الرقمية", "Digital Egypt"),
+    "Citizen Service Office": ("مكتب خدمة المواطنين", "Citizen Service Office"),
+    "EEHC Portal": ("بوابة الشركة القابضة للكهرباء", "EEHC Portal"),
+    "ETA Portal": ("بوابة مصلحة الضرائب", "ETA Portal"),
+    "Bank Portal": ("بوابة البنك", "Bank Portal"),
+    "Consular Portal": ("البوابة القنصلية", "Consular Portal"),
+    "Gas Company Portal": ("بوابة شركة الغاز", "Gas Company Portal"),
+    "MOI Portal": ("بوابة وزارة الداخلية", "MOI Portal"),
+    "MOSS Portal": ("بوابة وزارة التضامن الاجتماعي", "MOSS Portal"),
+    "NOSI Portal": ("بوابة هيئة التأمين الاجتماعي", "NOSI Portal"),
+    "Syndicate Portal": ("بوابة النقابة", "Syndicate Portal"),
+    "Tagneed Portal": ("بوابة التجنيد", "Tagneed Portal"),
+    "University Portal": ("بوابة الجامعة", "University Portal"),
+    "MSMEDA Portal": ("بوابة جهاز تنمية المشروعات", "MSMEDA Portal"),
+    "SCU Portal": ("بوابة المجلس الأعلى للجامعات", "SCU Portal"),
+}
+
+
+def _channel_component_label(part: str, lang: str) -> str:
+    pair = _MODE_LABELS.get(part) or _PROVIDER_LABELS.get(part)
+    if pair is None:
+        return part
+    return pair[0] if lang == "ar" else pair[1]
+
+
+def _canonical_channel(channel: str) -> str:
+    """Canonical order: mode first (In-Person/Online/Hybrid), then providers sorted."""
+    parts = sorted(split_channel(channel))
+    modes = [p for p in parts if p in _MODE_LABELS]
+    others = [p for p in parts if p not in _MODE_LABELS]
+    return " / ".join([*modes, *others])
+
+
+def _format_channel(channel: str, lang: str) -> str:
+    parts = [p for p in (x.strip() for x in channel.split("/")) if p]
+    if not parts:
+        return channel
+    return " / ".join(_channel_component_label(p, lang) for p in parts)
+
 
 _SEARCH_STRINGS: dict[str, dict[str, str]] = {
     "ar": {
         "search_placeholder": "ابحث عن إجراء حكومي أو جامعي بالعربية أو الإنجليزية أو الفرانكو (مثال: تجنيد، فيش وتشبيه، tagneed)...",
         "search_btn": "بحث",
         "model_label": "نموذج الاسترجاع:",
-        "model_bm25": "BM25 (الترتيب الاحتمالي الموزون)",
-        "model_tfidf": "TF-IDF (تشابه جيب التمام)",
-        "model_boolean": "Boolean (البحث المنطقي)",
+        "model_bm25": "BM25",
+        "model_tfidf": "TF-IDF",
+        "model_boolean": "Boolean",
         "authority_label": "الجهة المختصة:",
         "all_authorities": "جميع الجهات الحكومية والجامعية",
         "channel_label": "قناة التقديم:",
@@ -71,6 +116,12 @@ _SEARCH_STRINGS: dict[str, dict[str, str]] = {
         "refine_btn": "تحسين النتائج بالتغذية الراجعة (Rocchio)",
         "clear_feedback_btn": "مسح التحديد",
         "did_you_mean": "هل تقصد: {suggestion} ؟",
+        "error_title": "تعذّر تنفيذ البحث",
+        "retry": "إعادة المحاولة",
+        "clear_query": "مسح الاستعلام",
+        "dismiss": "إغلاق",
+        "searching": "جارٍ البحث…",
+        "syntax_hint": "تحقق من صياغة الاستعلام المنطقي (الأقواس والمعاملات AND / OR / NOT).",
         "results_count": "تم العثور على {count} إجراء مطابق",
         "empty_state": "ابدأ بكتابة اسم الإجراء أو المستند المطلوب في شريط البحث أعلاه.",
         "no_results": "لا توجد إجراءات مطابقة للبحث أو عوامل التصفية الحالية.",
@@ -80,9 +131,9 @@ _SEARCH_STRINGS: dict[str, dict[str, str]] = {
         "search_placeholder": "Search government or university procedures in Arabic, English, or Franco (e.g., passport, tagneed, فيش)...",
         "search_btn": "Search",
         "model_label": "Retrieval Model:",
-        "model_bm25": "BM25 (Field-Weighted Probabilistic)",
-        "model_tfidf": "TF-IDF (Vector Cosine Similarity)",
-        "model_boolean": "Boolean (Exact Logical Operators)",
+        "model_bm25": "BM25",
+        "model_tfidf": "TF-IDF",
+        "model_boolean": "Boolean",
         "authority_label": "Authority:",
         "all_authorities": "All Authorities",
         "channel_label": "Channel:",
@@ -94,6 +145,12 @@ _SEARCH_STRINGS: dict[str, dict[str, str]] = {
         "refine_btn": "Refine Results (Rocchio Feedback)",
         "clear_feedback_btn": "Clear Feedback",
         "did_you_mean": "Did you mean: {suggestion}?",
+        "error_title": "Search failed",
+        "retry": "Retry",
+        "clear_query": "Clear query",
+        "dismiss": "Dismiss",
+        "searching": "Searching…",
+        "syntax_hint": "Check the Boolean syntax (parentheses and AND / OR / NOT operators).",
         "results_count": "Found {count} matching procedure(s)",
         "empty_state": "Type a procedure or document name in the search bar above to begin.",
         "no_results": "No procedures matched the current query or filter criteria.",
@@ -111,8 +168,8 @@ _CARD_STRINGS: dict[str, dict[str, str]] = {
         "readiness": "جاهزية المستندات: {pct}% ({owned}/{total})",
         "no_docs_req": "جاهزية المستندات: 100% (لا يتطلب مستندات مسبقة)",
         "missing_prefix": "ينقصك: ",
-        "relevant": "✓ ملائم",
-        "not_relevant": "✕ غير ملائم",
+        "relevant": "ملائم",
+        "not_relevant": "غير ملائم",
         "details_btn": "عرض المتطلبات والخطوات",
     },
     "en": {
@@ -124,18 +181,11 @@ _CARD_STRINGS: dict[str, dict[str, str]] = {
         "readiness": "Document Readiness: {pct}% ({owned}/{total})",
         "no_docs_req": "Document Readiness: 100% (No prerequisites required)",
         "missing_prefix": "Missing: ",
-        "relevant": "✓ Relevant",
-        "not_relevant": "✕ Not Relevant",
-        "details_btn": "Prerequisites & Steps",
+        "relevant": "Relevant",
+        "not_relevant": "Not Relevant",
+        "details_btn": "Prerequisites and Steps",
     },
 }
-
-
-def _format_channel(channel: str, lang: str) -> str:
-    pair = _CHANNEL_LABELS.get(channel)
-    if pair is None:
-        return channel
-    return pair[0] if lang == "ar" else pair[1]
 
 
 def _render_highlighted_html(snippet: str, spans: list[tuple[int, int]]) -> str:
@@ -503,6 +553,13 @@ class SearchView(QWidget):
         self._non_relevant_ids: set[str] = set()
         self._last_query: str = ""
         self._last_suggestion: str = ""
+        self._request_id: int = 0
+        self._busy: bool = False
+        self._last_error_query: str = ""
+        self._beta_timer = QTimer(self)
+        self._beta_timer.setSingleShot(True)
+        self._beta_timer.setInterval(300)
+        self._beta_timer.timeout.connect(self._fire_beta_search)
 
         self._build_ui()
         self._populate_filter_options()
@@ -534,6 +591,7 @@ class SearchView(QWidget):
         self.query_input.setStyleSheet("font-size: 14px; padding: 6px 12px;")
         self.query_input.textEdited.connect(self._on_text_edited)
         self.query_input.returnPressed.connect(self.trigger_search)
+        self.query_input.textChanged.connect(self._sync_search_enabled)
 
         self._completer_model = QStringListModel(self)
         self._completer = QCompleter(self._completer_model, self.query_input)
@@ -550,6 +608,7 @@ class SearchView(QWidget):
         self.search_button.setMinimumWidth(110)
         self.search_button.setCursor(Qt.CursorShape.PointingHandCursor)
         self.search_button.clicked.connect(self.trigger_search)
+        self.search_button.setEnabled(False)
         query_row.addWidget(self.search_button)
 
         controls_layout.addLayout(query_row)
@@ -641,6 +700,8 @@ class SearchView(QWidget):
 
         self.feedback_hint_label = QLabel(controls_card)
         self.feedback_hint_label.setStyleSheet("font-size: 12px; color: #64748B;")
+        self.feedback_hint_label.setWordWrap(True)
+        self.feedback_hint_label.setMinimumWidth(120)
         action_row.addWidget(self.feedback_hint_label)
 
         self.clear_feedback_button = QPushButton(controls_card)
@@ -681,6 +742,35 @@ class SearchView(QWidget):
         self.did_you_mean_banner.hide()
         root.addWidget(self.did_you_mean_banner)
 
+        # Search error banner (visible, dismissible, with Retry / Clear query)
+        self.error_banner = QFrame(self)
+        self.error_banner.setObjectName("search_error_banner")
+        self.error_banner.setStyleSheet(
+            "QFrame#search_error_banner { background: #FEF2F2; border: 1px solid #FCA5A5; "
+            "border-radius: 8px; } QFrame#search_error_banner QLabel { color: #991B1B; }"
+        )
+        err_layout = QHBoxLayout(self.error_banner)
+        err_layout.setContentsMargins(14, 8, 14, 8)
+        err_layout.setSpacing(10)
+        self.error_label = QLabel(self.error_banner)
+        self.error_label.setObjectName("search_error_label")
+        self.error_label.setWordWrap(True)
+        err_layout.addWidget(self.error_label, stretch=1)
+        self.error_retry_button = QPushButton(self.error_banner)
+        self.error_retry_button.setObjectName("secondary_btn")
+        self.error_retry_button.clicked.connect(self._retry_after_error)
+        err_layout.addWidget(self.error_retry_button)
+        self.error_clear_button = QPushButton(self.error_banner)
+        self.error_clear_button.setObjectName("secondary_btn")
+        self.error_clear_button.clicked.connect(self._clear_query_after_error)
+        err_layout.addWidget(self.error_clear_button)
+        self.error_dismiss_button = QPushButton(self.error_banner)
+        self.error_dismiss_button.setObjectName("secondary_btn")
+        self.error_dismiss_button.clicked.connect(self.error_banner.hide)
+        err_layout.addWidget(self.error_dismiss_button)
+        self.error_banner.hide()
+        root.addWidget(self.error_banner)
+
         # Results Count Bar
         self.results_status_label = QLabel(self)
         self.results_status_label.setObjectName("results_status_label")
@@ -716,7 +806,16 @@ class SearchView(QWidget):
 
     def _populate_filter_options(self) -> None:
         authorities = sorted({d.authority.strip() for d in self.docs if d.authority.strip()})
-        channels = sorted({d.channel.strip() for d in self.docs if d.channel.strip()})
+        # Canonical channel options: every individual component plus every canonical
+        # compound (mode first), deduplicated regardless of stored order.
+        channel_set: set[str] = set()
+        for d in self.docs:
+            if not d.channel.strip():
+                continue
+            channel_set.add(_canonical_channel(d.channel))
+            for part in split_channel(d.channel):
+                channel_set.add(part)
+        channels = sorted(channel_set, key=lambda c: (c.count("/"), c))
 
         self.authority_combo.blockSignals(True)
         self.authority_combo.clear()
@@ -750,8 +849,12 @@ class SearchView(QWidget):
         self.max_days_spin.setSuffix(strings["days_suffix"])
         self.wallet_weight_label.setText(strings["wallet_weight_label"])
         self.feedback_hint_label.setText(strings["feedback_hint"])
+        self.feedback_hint_label.setToolTip(strings["feedback_hint"])
         self.clear_feedback_button.setText(strings["clear_feedback_btn"])
         self.refine_button.setText(strings["refine_btn"])
+        self.error_retry_button.setText(strings["retry"])
+        self.error_clear_button.setText(strings["clear_query"])
+        self.error_dismiss_button.setText(strings["dismiss"])
 
         # Update Model Combo items without losing selection
         current_model = self.selected_model()
@@ -760,6 +863,14 @@ class SearchView(QWidget):
         self.model_combo.addItem(strings["model_bm25"], userData="bm25")
         self.model_combo.addItem(strings["model_tfidf"], userData="tfidf")
         self.model_combo.addItem(strings["model_boolean"], userData="boolean")
+        for _i, _tip in enumerate(
+            (
+                "BM25 – field-weighted probabilistic ranking" if self._lang == "en" else "BM25 – الترتيب الاحتمالي الموزون",
+                "TF-IDF – vector cosine similarity" if self._lang == "en" else "TF-IDF – تشابه جيب التمام",
+                "Boolean – exact logical operators" if self._lang == "en" else "Boolean – البحث المنطقي الدقيق",
+            )
+        ):
+            self.model_combo.setItemData(_i, _tip, Qt.ItemDataRole.ToolTipRole)
         idx = self.model_combo.findData(current_model)
         self.model_combo.setCurrentIndex(max(0, idx))
         self.model_combo.blockSignals(False)
@@ -839,32 +950,17 @@ class SearchView(QWidget):
         self._completer_model.setStringList(suggestions)
 
     def _update_did_you_mean(self, query: str) -> None:
-        tokens = [tok for tok in query.strip().split() if len(tok) >= 3]
-        if not tokens:
-            self._last_suggestion = ""
-            self.did_you_mean_banner.hide()
-            return
-
-        vocab = self.index.vocabulary()
-        corrected_tokens: list[str] = []
-        changed = False
-        for tok in tokens:
-            if tok in vocab or tok.lower() in vocab:
-                corrected_tokens.append(tok)
-                continue
-            suggestion = suggest_correction(tok, vocab, max_distance=2)
-            if suggestion and suggestion != tok:
-                corrected_tokens.append(suggestion)
-                changed = True
-            else:
-                corrected_tokens.append(tok)
-
-        if changed:
-            self._last_suggestion = " ".join(corrected_tokens)
+        """Show a script-aware "Did you mean" banner (never for Boolean syntax)."""
+        suggestion = ""
+        if query.strip() and self.selected_model() != "boolean":
+            corrected, _repl = suggest_query_correction(
+                query, self.index, use_stemmer=self.index.use_stemmer
+            )
+            suggestion = corrected or ""
+        if suggestion and suggestion.lower() != query.strip().lower():
+            self._last_suggestion = suggestion
             self.did_you_mean_button.setText(
-                _SEARCH_STRINGS[self._lang]["did_you_mean"].format(
-                    suggestion=self._last_suggestion
-                )
+                _SEARCH_STRINGS[self._lang]["did_you_mean"].format(suggestion=suggestion)
             )
             self.did_you_mean_banner.show()
         else:
@@ -880,17 +976,86 @@ class SearchView(QWidget):
     # ------------------------------------------------------------------ #
     # Search & Rocchio Execution
     # ------------------------------------------------------------------ #
+    def _sync_search_enabled(self, text: str = "") -> None:
+        self.search_button.setEnabled(bool(self.query_input.text().strip()) and not self._busy)
+
+    def _set_busy(self, busy: bool) -> None:
+        self._busy = busy
+        self._sync_search_enabled()
+        if busy:
+            self.results_status_label.setText(_SEARCH_STRINGS[self._lang]["searching"])
+
+    def _show_error(self, exc: BaseException | str) -> None:
+        strings = _SEARCH_STRINGS[self._lang]
+        msg = str(exc).strip().splitlines()[-1] if str(exc).strip() else exc.__class__.__name__
+        if self.selected_model() == "boolean":
+            msg = f"{msg}\n{strings['syntax_hint']}"
+        self.error_label.setText(f"{strings['error_title']}: {msg}")
+        self.error_banner.show()
+
+    def _on_search_error(self, request_id: int, exc: BaseException | str) -> None:
+        if request_id != self._request_id:
+            return
+        self._set_busy(False)
+        # Stale results are cleared so the UI never claims success for a failed query.
+        self._unfiltered_results = []
+        self._render_results([])
+        self.results_status_label.setText("")
+        self.did_you_mean_banner.hide()
+        self._last_error_query = self._last_query
+        self._show_error(exc)
+
+    def _retry_after_error(self) -> None:
+        self.error_banner.hide()
+        self.trigger_search()
+
+    def _clear_query_after_error(self) -> None:
+        self.error_banner.hide()
+        self.query_input.clear()
+        self.trigger_search()
+
+    def _dispatch(self, work: Callable[[], Any], done: Callable[[Any], None], request_id: int) -> None:
+        def _guarded_done(payload: Any) -> None:
+            if request_id != self._request_id:
+                return  # superseded or cleared while running
+            self._set_busy(False)
+            done(payload)
+
+        def _guarded_error(exc: BaseException | str) -> None:
+            self._on_search_error(request_id, exc)
+
+        if callable(self._runner):
+            self._set_busy(True)
+            try:
+                self._runner(work, on_result=_guarded_done, on_error=_guarded_error)
+            except TypeError:
+                self._runner(work, on_result=_guarded_done)
+        else:
+            try:
+                payload = work()
+            except Exception as exc:  # noqa: BLE001 - surfaced in the UI
+                self._on_search_error(request_id, exc)
+                return
+            _guarded_done(payload)
+
     def trigger_search(self, query: str | None = None) -> None:
         """Execute search via ``retrieval.engine.run_query`` (async if runner provided)."""
         if isinstance(query, str):
             self.query_input.setText(query)
 
+        self._beta_timer.stop()
+        self._request_id += 1
+        request_id = self._request_id
+        self.error_banner.hide()
+
         q_text = self.query_input.text().strip()
         self._last_query = q_text
         if not q_text:
+            self._set_busy(False)
             self._unfiltered_results = []
             self._render_results([])
             self.did_you_mean_banner.hide()
+            self._last_suggestion = ""
             return
 
         model = self.selected_model()
@@ -912,20 +1077,16 @@ class SearchView(QWidget):
             )
 
         def _done(raw_results: list[SearchResult]) -> None:
+            if self.query_input.text().strip() != q_text:
+                return  # field edited since this request was issued
             self._unfiltered_results = list(raw_results)
             filtered = filter_results(self._unfiltered_results, filters)
             self._render_results(filtered)
-            if len(filtered) == 0:
-                self._update_did_you_mean(q_text)
-            else:
-                self._last_suggestion = ""
-                self.did_you_mean_banner.hide()
+            # Offer a correction whenever one applies, even if results were returned.
+            self._update_did_you_mean(q_text)
             self.search_completed.emit(q_text, model, filtered, filters, beta)
 
-        if callable(self._runner):
-            self._runner(_work, on_result=_done)
-        else:
-            _done(_work())
+        self._dispatch(_work, _done, request_id)
 
     def trigger_rocchio_refinement(self) -> None:
         """Re-rank results via ``retrieval.engine.refine_with_feedback``."""
@@ -933,6 +1094,9 @@ class SearchView(QWidget):
         if not q_text or (not self._relevant_ids and not self._non_relevant_ids):
             return
 
+        self._request_id += 1
+        request_id = self._request_id
+        self.error_banner.hide()
         rel_ids = sorted(self._relevant_ids)
         non_rel_ids = sorted(self._non_relevant_ids)
         filters = self.current_filters()
@@ -954,10 +1118,7 @@ class SearchView(QWidget):
             self._render_results(filtered)
             self.rocchio_completed.emit(q_text, filtered, delta_map, rel_ids, non_rel_ids)
 
-        if callable(self._runner):
-            self._runner(_work, on_result=_done)
-        else:
-            _done(_work())
+        self._dispatch(_work, _done, request_id)
 
     def _on_model_changed(self) -> None:
         if self._last_query.strip():
@@ -979,6 +1140,10 @@ class SearchView(QWidget):
 
     def _on_beta_changed(self, value: int) -> None:
         self.beta_value_label.setText(f"{value / 100.0:.2f}")
+        if self._last_query.strip():
+            self._beta_timer.start()  # debounce: search once the slider settles
+
+    def _fire_beta_search(self) -> None:
         if self._last_query.strip():
             self.trigger_search()
 

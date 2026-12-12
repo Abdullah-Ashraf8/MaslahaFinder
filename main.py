@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import sys
 import traceback
 from pathlib import Path
@@ -9,7 +10,7 @@ from typing import Any
 
 from PySide6.QtWidgets import QApplication, QWidget
 
-from core.indexer import build_index, load_index, save_index
+from core.indexer import build_index, corpus_fingerprint, load_index, save_index
 from core.ingestion import load_corpus, load_taxonomy
 from core.models import DocTaxonomyItem, InvertedIndexProtocol, ProcedureDoc, SearchResult
 from core.paths import get_resource_path, user_data_path
@@ -33,18 +34,45 @@ __all__ = [
 ]
 
 
-def install_utf8_exception_hook() -> None:
-    """Install a UTF-8 safe sys.excepthook so Arabic tracebacks never fail."""
+_PREVIOUS_EXCEPTHOOK: Any = None
+
+
+def install_utf8_exception_hook(log_path: Path | None = None) -> None:
+    """Install a UTF-8 safe sys.excepthook so Arabic tracebacks never fail.
+
+    When ``log_path`` is given, each traceback is also appended to that file (UTF-8).
+    """
+    global _PREVIOUS_EXCEPTHOOK
+    if _PREVIOUS_EXCEPTHOOK is None:
+        _PREVIOUS_EXCEPTHOOK = sys.excepthook
 
     def _excepthook(exc_type: Any, exc_value: BaseException, exc_tb: Any) -> None:
         formatted = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+        if log_path is not None:
+            try:
+                log_path.parent.mkdir(parents=True, exist_ok=True)
+                with log_path.open("a", encoding="utf-8") as handle:
+                    handle.write(formatted)
+            except Exception:
+                pass
         try:
             sys.stderr.buffer.write(formatted.encode("utf-8", errors="replace"))
             sys.stderr.buffer.flush()
         except Exception:
-            sys.stderr.write(formatted)
+            try:
+                sys.stderr.write(formatted)
+            except Exception:
+                pass
 
     sys.excepthook = _excepthook
+
+
+def restore_utf8_exception_hook() -> None:
+    """Restore the ``sys.excepthook`` that was active before installation."""
+    global _PREVIOUS_EXCEPTHOOK
+    if _PREVIOUS_EXCEPTHOOK is not None:
+        sys.excepthook = _PREVIOUS_EXCEPTHOOK
+        _PREVIOUS_EXCEPTHOOK = None
 
 
 def load_or_build_index(
@@ -65,7 +93,12 @@ def load_or_build_index(
     if resolved_cache.exists():
         try:
             cached = load_index(resolved_cache)
-            if cached.stats.num_docs == len(docs) and cached.use_stemmer == use_stemmer:
+            expected_fingerprint = corpus_fingerprint(docs, taxonomy, use_stemmer)
+            if (
+                cached.stats.num_docs == len(docs)
+                and cached.use_stemmer == use_stemmer
+                and cached.fingerprint == expected_fingerprint
+            ):
                 index = cached
         except Exception:
             index = None
@@ -87,7 +120,8 @@ def wire_main_window(
     taxonomy: dict[str, DocTaxonomyItem],
     wallet_path: Path | None = None,
 ) -> dict[str, QWidget]:
-    """Instantiate, mount, and synchronize all four functional views on ``window``."""
+    """Instantiate, mount, and synchronize the three functional views (Search, Wallet,
+    Prerequisites & Details) on ``window``."""
     docs_by_id: dict[str, ProcedureDoc] = {doc.doc_id: doc for doc in docs}
     resolved_wallet_path = wallet_path or user_data_path("wallet_state.json")
     try:
@@ -121,7 +155,7 @@ def wire_main_window(
         "prerequisites",
         prerequisite_view,
         "شجرة المتطلبات والتفاصيل",
-        "Prerequisites & Details",
+        "Prerequisites and Details",
     )
     
     # Sync initial wallet count in header badge
@@ -143,9 +177,20 @@ def wire_main_window(
             if isinstance(procedure, ProcedureDoc)
             else docs_by_id.get(str(procedure))
         )
-        if proc_obj is not None:
+        if proc_obj is None:
+            return
+        try:
             prerequisite_view.set_procedure(proc_obj)
-            window.on_procedure_selected(proc_obj)
+        except Exception as exc:  # noqa: BLE001 - never leave the tab stale/silent
+            logging.getLogger(__name__).exception(
+                "Failed to resolve prerequisites for %s", proc_obj.doc_id
+            )
+            search_view.error_label.setText(
+                f"{type(exc).__name__}: {exc}"
+            )
+            search_view.error_banner.show()
+            return
+        window.on_procedure_selected(proc_obj)
 
     search_view.procedure_selected.connect(_on_procedure_chosen)
 
@@ -162,7 +207,7 @@ def wire_main_window(
 
 def main(argv: list[str] | None = None) -> int:
     """Bootstrap QApplication, load index cache, wire MainWindow, and enter event loop."""
-    install_utf8_exception_hook()
+    install_utf8_exception_hook(user_data_path("crash.log"))
     app = QApplication(argv if argv is not None else sys.argv)
     app.setApplicationName("MaslahaFinder")
     app.setFont(load_cairo_font(10))

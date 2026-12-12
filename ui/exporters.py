@@ -27,6 +27,7 @@ from ui.main_window import DISCLAIMER_TEXT, load_cairo_font
 
 __all__ = [
     "DEFAULT_PORTAL_URL",
+    "sanitize_portal_url",
     "export_checklist_markdown",
     "export_checklist_pdf",
     "export_evaluation_csv",
@@ -44,7 +45,7 @@ def _render_markdown_tree(
     lines: list[str] = []
     indent = "  " * depth
     for node in nodes:
-        mark = "[x] ✅" if node.owned else "[ ] ❌"
+        mark = "[x] [OWNED]" if node.owned else "[ ] [MISSING]"
         tax = taxonomy.get(node.doc_id)
         name_ar = node.name_ar or (tax.name_ar if tax else node.doc_id)
         name_en = node.name_en or (tax.name_en if tax else "")
@@ -54,7 +55,7 @@ def _render_markdown_tree(
             if node.produced_by_proc_id
             else " *(Obtain directly from issuing authority)*"
         )
-        cycle_tag = " ⚠️ **[CYCLE DETECTED]**" if node.cycle_detected else ""
+        cycle_tag = " **[CYCLE DETECTED]**" if node.cycle_detected else ""
         lines.append(f"{indent}- {mark} **{title}**{producer}{cycle_tag}")
         if node.children:
             lines.extend(_render_markdown_tree(node.children, taxonomy, depth + 1))
@@ -90,7 +91,7 @@ def export_checklist_markdown(
     ]
 
     if chain.cycle_detected or chain.warnings:
-        lines.append("> ⚠️ **Dependency Warning:** " + "; ".join(chain.warnings or ["Cycle detected"]))
+        lines.append("> **Dependency Warning:** " + "; ".join(chain.warnings or ["Cycle detected"]))
         lines.append("")
 
     lines.append("## Prerequisite Documents Checklist / قائمة المستندات المطلوبة")
@@ -98,7 +99,7 @@ def export_checklist_markdown(
     if chain.tree:
         lines.extend(_render_markdown_tree(chain.tree, taxonomy))
     else:
-        lines.append("- ✅ No prerequisite documents required / لا يتطلب مستندات مسبقة.")
+        lines.append("- No prerequisite documents required / لا يتطلب مستندات مسبقة.")
     lines.append("")
 
     if chain.ordered_proc_ids:
@@ -134,10 +135,10 @@ def _render_html_tree(
     taxonomy: dict[str, DocTaxonomyItem],
 ) -> str:
     if not nodes:
-        return "<p>✅ No prerequisite documents required / لا يتطلب مستندات مسبقة.</p>"
+        return "<p>No prerequisite documents required / لا يتطلب مستندات مسبقة.</p>"
     items: list[str] = ["<ul>"]
     for node in nodes:
-        badge = "✅ Owned" if node.owned else "❌ Missing"
+        badge = "Owned" if node.owned else "Missing"
         color = "#065F46" if node.owned else "#B45309"
         tax = taxonomy.get(node.doc_id)
         name_ar = html.escape(node.name_ar or (tax.name_ar if tax else node.doc_id))
@@ -269,7 +270,7 @@ def export_evaluation_csv(report: EvaluationReport, path: Path | str) -> Path:
 
     with out_path.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["Section", "Model", "Query ID", "K", "P@K", "Recall", "F1", "MAP / AP", "NDCG@K"])
+        writer.writerow(["Section", "Model", "Query ID", "K", "P@K", "Recall", "F1", "MAP / AP", "NDCG@K", "Query Text"])
 
         for model, metrics in report.summary.items():
             writer.writerow(
@@ -283,6 +284,7 @@ def export_evaluation_csv(report: EvaluationReport, path: Path | str) -> Path:
                     f"{metrics.get('F1', 0.0):.6f}",
                     f"{metrics.get('MAP', 0.0):.6f}",
                     f"{metrics.get('NDCG@K', 0.0):.6f}",
+                    "",
                 ]
             )
 
@@ -299,19 +301,27 @@ def export_evaluation_csv(report: EvaluationReport, path: Path | str) -> Path:
                         f"{qm.f1:.6f}",
                         f"{qm.average_precision:.6f}",
                         f"{qm.ndcg_at_k:.6f}",
+                        (getattr(report, "query_texts", {}) or {}).get(qid, ""),
                     ]
                 )
 
     return out_path
 
 
-def open_official_portal(url: str) -> bool:
-    """Open ``url`` in the system browser, falling back to ``DEFAULT_PORTAL_URL``."""
+def sanitize_portal_url(url: str) -> str:
+    """Return ``url`` if it is a well-formed http(s) URL, else ``DEFAULT_PORTAL_URL``."""
     cleaned = (url or "").strip()
     parsed = urlparse(cleaned)
-    target = (
-        cleaned
-        if parsed.scheme in {"http", "https"} and bool(parsed.netloc)
-        else DEFAULT_PORTAL_URL
-    )
+    if (
+        parsed.scheme in {"http", "https"}
+        and bool(parsed.netloc)
+        and not any(ch.isspace() for ch in cleaned)
+    ):
+        return cleaned
+    return DEFAULT_PORTAL_URL
+
+
+def open_official_portal(url: str) -> bool:
+    """Open ``url`` in the system browser, falling back to ``DEFAULT_PORTAL_URL``."""
+    target = sanitize_portal_url(url)
     return bool(QDesktopServices.openUrl(QUrl(target)))

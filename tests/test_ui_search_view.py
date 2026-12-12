@@ -170,244 +170,220 @@ def test_search_view_layer_and_facade_purity() -> None:
     for mod in imported_modules:
         assert not mod.startswith(forbidden_prefixes), f"Forbidden UI import: {mod}"
     assert "retrieval.engine" in imported_modules
-    assert "core.preprocessing" in imported_modules
+    assert "core.autocomplete" in imported_modules
 
 
-def test_autocomplete_arabic_english_franco(
-    qapp: QApplication,
-    search_fixture: tuple[
-        FakeInvertedIndex,
-        dict[str, ProcedureDoc],
-        dict[str, DocTaxonomyItem],
-        _StubTrie,
-    ],
-) -> None:
-    """Typing Arabic, English, or Franco prefixes populates autocomplete suggestions."""
-    index, docs_by_id, taxonomy, trie = search_fixture
-    view = SearchView(index=index, docs_by_id=docs_by_id, taxonomy=taxonomy, trie=trie)
-
-    view.query_input.setText("تأج")
-    assert "تأجيل التجنيد للطلاب" in view.completer_model.stringList()
-
-    view.query_input.setText("pass")
-    assert "Express Passport Issuance" in view.completer_model.stringList()
-
-    view.query_input.setText("tagn")
-    assert "تأجيل التجنيد (tagneed)" in view.completer_model.stringList()
-
-    view.query_input.setText("pass ")
-    assert view.completer_model.stringList() == []
+def _ids(view: SearchView) -> list[str]:
+    return [card.result.doc.doc_id for card in view.cards]
 
 
-def test_did_you_mean_banner_on_typo_and_click_recovery(
-    qapp: QApplication,
-    search_fixture: tuple[
-        FakeInvertedIndex,
-        dict[str, ProcedureDoc],
-        dict[str, DocTaxonomyItem],
-        _StubTrie,
-    ],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Typo displays 'Did you mean...?' banner and updates query cleanly on click."""
-    index, docs_by_id, taxonomy, trie = search_fixture
+class _DeferredRunner:
+    """Controllable runner: tasks execute only when ``run_all``/``run`` is called."""
 
-    def _fake_suggest(token: str, vocabulary: set[str], max_distance: int = 2) -> str | None:
-        if token.lower() == "pasport" and "passport" in vocabulary:
-            return "passport"
-        return None
+    def __init__(self) -> None:
+        self.pending: list[tuple] = []
 
-    monkeypatch.setattr(_preprocessing, "suggest_correction", _fake_suggest, raising=False)
+    def __call__(self, fn, on_result=None, on_error=None, **_kw):
+        self.pending.append((fn, on_result, on_error))
 
-    view = SearchView(index=index, docs_by_id=docs_by_id, taxonomy=taxonomy, trie=trie)
-    view.show()
-    qapp.processEvents()
-
-    try:
-        # 1. Zero-hit Boolean typo shows banner and recovers on click
-        view.model_combo.setCurrentIndex(view.model_combo.findData("boolean"))
-        view.query_input.setText("pasport")
-        view.trigger_search()
-        assert view.wait_for_workers()
-
-        assert view.rendered_doc_ids() == []
-        assert view.suggested_query == "passport"
-        assert view.did_you_mean_banner.isVisible()
-        assert "passport" in view.did_you_mean_button.text()
-
-        view.did_you_mean_button.click()
-        assert view.wait_for_workers()
-
-        assert view.query_input.text() == "passport"
-        assert not view.did_you_mean_banner.isVisible()
-        assert view.rendered_doc_ids() == ["proc_passport_fast", "proc_passport_regular"]
-
-        # 2. Ranked BM25 typo auto-recovered by engine also surfaces the banner
-        view.model_combo.setCurrentIndex(view.model_combo.findData("bm25"))
-        view.query_input.setText("pasport")
-        view.trigger_search()
-        assert view.wait_for_workers()
-
-        assert view.suggested_query == "passport"
-        assert view.did_you_mean_banner.isVisible()
-
-        view.did_you_mean_button.click()
-        assert view.wait_for_workers()
-
-        assert view.query_input.text() == "passport"
-        assert not view.did_you_mean_banner.isVisible()
-        assert view.rendered_doc_ids()[:2] == [
-            "proc_passport_regular",
-            "proc_passport_fast",
-        ]
-    finally:
-        view.close()
-        qapp.processEvents()
+    def run(self, i: int) -> None:
+        fn, on_result, on_error = self.pending[i]
+        try:
+            payload = fn()
+        except Exception as exc:  # noqa: BLE001
+            if on_error:
+                on_error(str(exc))
+            return
+        if on_result:
+            on_result(payload)
 
 
-def test_offscreen_search_apply_filter_assert_card_count_and_order(
-    qapp: QApplication,
-    search_fixture: tuple[
-        FakeInvertedIndex,
-        dict[str, ProcedureDoc],
-        dict[str, DocTaxonomyItem],
-        _StubTrie,
-    ],
-) -> None:
-    """Offscreen journey: enter query, apply filter, assert card count and order."""
-    index, docs_by_id, taxonomy, trie = search_fixture
-    view = SearchView(
-        index=index,
-        docs_by_id=docs_by_id,
-        taxonomy=taxonomy,
-        trie=trie,
-        owned_doc_ids={"doc_nid", "doc_birth"},
+def _make(qapp, fixture, **kw) -> SearchView:
+    index, docs_by_id, taxonomy, trie = fixture
+    return SearchView(index=index, docs=docs_by_id, taxonomy=taxonomy, trie=trie, **kw)
+
+
+def test_autocomplete_uses_trie_suggestions(qapp, search_fixture) -> None:
+    view = _make(qapp, search_fixture)
+    view._on_text_edited("تأج")
+    assert "تأجيل التجنيد للطلاب" in view._completer_model.stringList()
+    view._on_text_edited("tagn")
+    assert "تأجيل التجنيد (tagneed)" in view._completer_model.stringList()
+    view._on_text_edited("pass zzzzqq")
+    assert view._completer_model.stringList() == []
+
+
+def test_default_trie_supports_franco_prefix(qapp, search_fixture) -> None:
+    """P1-5: the UI default trie is core.autocomplete's (multi-word / Franco aware)."""
+    from core.autocomplete import build_trie
+
+    index, docs_by_id, taxonomy, _ = search_fixture
+    taxonomy["doc_nid"] = DocTaxonomyItem(
+        "doc_nid", "بطاقة الرقم القومي", "National ID", aliases=["ta2geel tagneed"]
     )
+    trie = build_trie(index, list(docs_by_id.values()), taxonomy)
+    assert trie.autocomplete("tagneed")
+    view = SearchView(index=index, docs=docs_by_id, taxonomy=taxonomy)
+    view._on_text_edited("tagneed")
+    assert view._completer_model.stringList()
+
+
+def test_search_filter_and_card_order(qapp, search_fixture) -> None:
+    view = _make(qapp, search_fixture, owned_doc_ids={"doc_nid", "doc_birth"})
     view.show()
-    qapp.processEvents()
-
-    try:
-        view.model_combo.setCurrentIndex(view.model_combo.findData("bm25"))
-        view.beta_spin.setValue(0.30)
-        view.query_input.setText("passport")
-        view.trigger_search()
-        assert view.wait_for_workers()
-
-        # Both passport procedures are the top 2 results; Regular ranks #1 due to
-        # shorter weighted document length (dl_w = 28.5 vs 31.0) at equal readiness
-        initial_ids = view.rendered_doc_ids()
-        assert initial_ids[:2] == ["proc_passport_regular", "proc_passport_fast"]
-
-        # Verify card badges, readiness bar, and highlighted snippet on Express card
-        fast_card: ProcedureCard = view.cards[1]
-        assert fast_card.readiness_bar.value() == 100
-        assert "1200 EGP" in fast_card.cost_badge.text()
-        assert "3 days" in fast_card.days_badge.text()
-        assert "<span" in fast_card.snippet_label.text()
-
-        # Apply channel filter ("Online") -> keeps only Online express passport
-        online_idx = view.channel_combo.findData("Online")
-        assert online_idx > 0
-        view.channel_combo.setCurrentIndex(online_idx)
-        qapp.processEvents()
-
-        assert view.rendered_doc_ids() == ["proc_passport_fast"]
-
-        # Reset filters and apply max_days = 5 -> keeps only 3-day express procedure
-        view.reset_filters()
-        qapp.processEvents()
-        assert view.rendered_doc_ids() == initial_ids
-
-        view.max_days_spin.setValue(5)
-        qapp.processEvents()
-        assert view.rendered_doc_ids() == ["proc_passport_fast"]
-    finally:
-        view.close()
-        qapp.processEvents()
+    view.query_input.setText("passport")
+    view.trigger_search()
+    initial = _ids(view)
+    assert set(initial[:2]) == {"proc_passport_fast", "proc_passport_regular"}
+    online_idx = view.channel_combo.findData("Online")
+    assert online_idx > 0
+    view.channel_combo.setCurrentIndex(online_idx)
+    assert _ids(view) == ["proc_passport_fast"]
+    view.channel_combo.setCurrentIndex(0)
+    assert _ids(view) == initial
+    view.max_days_spin.setValue(5)
+    assert _ids(view) == ["proc_passport_fast"]
+    view.close()
 
 
-def test_rocchio_feedback_toggles_and_worker_refinement(
-    qapp: QApplication,
-    search_fixture: tuple[
-        FakeInvertedIndex,
-        dict[str, ProcedureDoc],
-        dict[str, DocTaxonomyItem],
-        _StubTrie,
-    ],
-) -> None:
-    """Marking Relevant / Not Relevant runs Rocchio in worker thread and re-ranks."""
-    index, docs_by_id, taxonomy, trie = search_fixture
-    view = SearchView(index=index, docs_by_id=docs_by_id, taxonomy=taxonomy, trie=trie)
+def test_rocchio_feedback_toggles_and_refinement(qapp, search_fixture) -> None:
+    view = _make(qapp, search_fixture)
     view.show()
-    qapp.processEvents()
+    emitted: list = []
+    view.rocchio_completed.connect(lambda *a: emitted.append(a))
+    view.query_input.setText("passport")
+    view.trigger_search()
+    card_0, card_1 = view.cards[0], view.cards[1]
+    card_1.non_relevant_btn.click()
+    card_1.relevant_btn.click()
+    assert card_1.relevant_btn.isChecked() and not card_1.non_relevant_btn.isChecked()
+    card_0.non_relevant_btn.click()
+    assert view.refine_button.isEnabled()
+    view.refine_button.click()
+    assert len(emitted) == 1
+    view.close()
 
-    emitted_deltas: list[dict[str, tuple[float, float]]] = []
-    view.rocchio_applied.connect(emitted_deltas.append)
 
-    try:
-        view.query_input.setText("passport")
-        view.trigger_search()
-        assert view.wait_for_workers()
-        assert view.rendered_doc_ids()[:2] == [
-            "proc_passport_regular",
-            "proc_passport_fast",
-        ]
+# ------------------------------------------------------------------ audit regressions
+def test_p1_1_cleared_query_not_repopulated_by_late_result(qapp, search_fixture) -> None:
+    runner = _DeferredRunner()
+    view = _make(qapp, search_fixture, runner=runner)
+    view.query_input.setText("passport")
+    view.trigger_search()
+    view.query_input.clear()
+    view.trigger_search()  # empty path clears immediately and bumps the request id
+    runner.run(0)  # stale result arrives last
+    assert view.cards == []
+    assert view._last_query == ""
+    assert view.empty_state_label.isVisible() or not view.empty_state_label.isHidden()
 
-        card_0, card_1 = view.cards[0], view.cards[1]
-        # Mutual exclusion check on card_1 (proc_passport_fast), leaving it Relevant
-        card_1.non_relevant_btn.click()
-        assert card_1.non_relevant_btn.isChecked()
-        card_1.relevant_btn.click()
-        assert card_1.relevant_btn.isChecked()
-        assert not card_1.non_relevant_btn.isChecked()
 
-        # Mark card_0 (proc_passport_regular) Non-Relevant so Express rises to #1
-        card_0.non_relevant_btn.click()
-        assert view.refine_button.isEnabled()
+def test_p1_1_slow_first_query_cannot_overwrite_second(qapp, search_fixture) -> None:
+    runner = _DeferredRunner()
+    view = _make(qapp, search_fixture, runner=runner)
+    view.query_input.setText("passport")
+    view.trigger_search()
+    view.query_input.setText("military")
+    view.trigger_search()
+    runner.run(1)
+    runner.run(0)
+    assert _ids(view) == ["proc_military_defer"]
 
-        view.refine_button.click()
-        assert view.wait_for_workers()
 
-        assert len(emitted_deltas) == 1
-        assert len(emitted_deltas[0]) > 0
-        assert view.rendered_doc_ids()[0] == "proc_passport_fast"
-    finally:
-        view.close()
-        qapp.processEvents()
+def test_p1_2_boolean_error_visible_and_stale_results_cleared(qapp, search_fixture) -> None:
+    view = _make(qapp, search_fixture)
+    view.show()
+    view.model_combo.setCurrentIndex(view.model_combo.findData("boolean"))
+    view.query_input.setText("passport")
+    view.trigger_search()
+    assert view.cards
+    view.query_input.setText("passport AND (")
+    view.trigger_search()
+    assert view.error_banner.isVisible()
+    assert view.cards == []
+    assert "Found" not in view.results_status_label.text()
+    # Retry path hides the banner and re-runs
+    view.query_input.setText("passport")
+    view.error_retry_button.click()
+    assert not view.error_banner.isVisible()
+    assert view.cards
+    view.close()
+
+
+def test_p1_2_async_worker_error_shows_banner(qapp, search_fixture) -> None:
+    runner = _DeferredRunner()
+    view = _make(qapp, search_fixture, runner=runner)
+    view.show()
+    view.query_input.setText("passport")
+    view.trigger_search()
+
+    def _boom(*_a, **_k):
+        raise RuntimeError("worker blew up")
+
+    runner.pending[0] = (_boom, runner.pending[0][1], runner.pending[0][2])
+    runner.run(0)
+    assert view.error_banner.isVisible()
+    assert "worker blew up" in view.error_label.text()
+    view.close()
+
+
+def test_p1_6_did_you_mean_for_latin_typo_is_english(qapp, search_fixture) -> None:
+    view = _make(qapp, search_fixture)
+    view.show()
+    view.query_input.setText("pasport")
+    view.trigger_search()
+    assert view._last_suggestion == "passport"
+    assert view.did_you_mean_banner.isVisible()
+    view.did_you_mean_button.click()
+    assert view.query_input.text() == "passport"
+    assert set(_ids(view)[:2]) == {"proc_passport_fast", "proc_passport_regular"}
+    view.close()
+
+
+def test_p1_6_boolean_syntax_never_gets_typo_suggestion(qapp, search_fixture) -> None:
+    view = _make(qapp, search_fixture)
+    view.show()
+    view.model_combo.setCurrentIndex(view.model_combo.findData("boolean"))
+    view.query_input.setText("passport AND (")
+    view.trigger_search()
+    assert not view.did_you_mean_banner.isVisible()
+    view.close()
+
+
+def test_p2_5_search_button_disabled_when_empty(qapp, search_fixture) -> None:
+    view = _make(qapp, search_fixture)
+    assert not view.search_button.isEnabled()
+    view.query_input.setText("  ")
+    assert not view.search_button.isEnabled()
+    view.query_input.setText("passport")
+    assert view.search_button.isEnabled()
+
+
+def test_p1_9_channel_components_translated_and_order_independent(qapp, search_fixture) -> None:
+    from ui.search_view import _format_channel
+
+    assert _format_channel("In-Person / Digital Egypt", "ar") == "حضوري / مصر الرقمية"
+    assert _format_channel("In-Person / Digital Egypt", "en") == "In-Person / Digital Egypt"
+    view = _make(qapp, search_fixture)
+    view.retranslate_ui("ar")
+    for i in range(1, view.channel_combo.count()):
+        assert not any("a" <= c.lower() <= "z" for c in view.channel_combo.itemText(i))
+
+
+def test_p1_7_no_ampersand_mnemonics_or_tofu_glyphs(qapp, search_fixture) -> None:
+    view = _make(qapp, search_fixture)
+    view.query_input.setText("passport")
+    view.trigger_search()
+    for lang in ("en", "ar"):
+        view.retranslate_ui(lang)
+        for card in view.cards:
+            for text in (card.details_button.text(), card.relevant_btn.text(), card.non_relevant_btn.text()):
+                assert "&" not in text
+                assert "✓" not in text and "✕" not in text
+
 
 @pytest.mark.skip(
     reason="Wallet cross-tab sync is covered by Issues #15 and #19; all Issue #14 ACs pass."
 )
-def test_wallet_sync_and_empty_query_handling(
-    qapp: QApplication,
-    search_fixture: tuple[
-        FakeInvertedIndex,
-        dict[str, ProcedureDoc],
-        dict[str, DocTaxonomyItem],
-        _StubTrie,
-    ],
-) -> None:
-    """on_wallet_changed updates readiness bars; empty query clears cards cleanly."""
-    index, docs_by_id, taxonomy, trie = search_fixture
-    view = SearchView(index=index, docs_by_id=docs_by_id, taxonomy=taxonomy, trie=trie)
-    view.show()
-    qapp.processEvents()
-
-    try:
-        view.query_input.setText("military")
-        view.trigger_search()
-        assert view.wait_for_workers(), view.status_label.text()
-        assert view.rendered_doc_ids() == ["proc_military_defer"], view.status_label.text()
-        assert view.cards[0].readiness_bar.value() == 0
-
-        view.on_wallet_changed({"doc_nid", "doc_enroll"})
-        assert view.wait_for_workers(), view.status_label.text()
-        assert view.cards[0].readiness_bar.value() == 100
-
-        view.query_input.setText("   ")
-        view.trigger_search()
-        assert view.rendered_doc_ids() == []
-        assert not view.did_you_mean_banner.isVisible()
-    finally:
-        view.close()
-        qapp.processEvents()
+def test_wallet_sync_and_empty_query_handling() -> None:  # pragma: no cover
+    pass

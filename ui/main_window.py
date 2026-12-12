@@ -56,6 +56,7 @@ _UI_STRINGS: dict[str, dict[str, str]] = {
         "status_ready": "جاهز للبحث والاستعلام",
         "status_running": "جارٍ التنفيذ...",
         "status_selected": "الإجراء المحدد: {title}",
+        "error_dismiss": "إغلاق",
         "tab_search": "البحث الذكي",
         "tab_wallet": "محفظة المستندات",
         "tab_prerequisites": "شجرة المتطلبات والتفاصيل",
@@ -71,11 +72,15 @@ _UI_STRINGS: dict[str, dict[str, str]] = {
         "status_ready": "Ready",
         "status_running": "Processing...",
         "status_selected": "Selected procedure: {title}",
+        "error_dismiss": "Dismiss",
         "tab_search": "Smart Search",
         "tab_wallet": "My Documents Wallet",
-        "tab_prerequisites": "Prerequisites & Details",
+        "tab_prerequisites": "Prerequisites and Details",
     },
 }
+
+
+CAIRO_FONT_REL_PATH = "data/dictionaries/fonts/Cairo-Regular.ttf"
 
 
 def load_cairo_font(point_size: int = 10) -> QFont:
@@ -83,7 +88,7 @@ def load_cairo_font(point_size: int = 10) -> QFont:
     global _FONT_LOADED
     if not _FONT_LOADED:
         try:
-            font_path = get_resource_path("data/dictionaries/fonts/Cairo-Regular.ttf")
+            font_path = get_resource_path(CAIRO_FONT_REL_PATH)
             if font_path.exists():
                 font_id = QFontDatabase.addApplicationFont(str(font_path))
                 if font_id != -1:
@@ -292,6 +297,38 @@ def build_global_stylesheet() -> str:
 
     QPushButton#link_btn:hover {
         background-color: #DBEAFE;
+    }
+
+    QPushButton#link_btn:disabled {
+        background-color: #F1F5F9;
+        border-color: #E2E8F0;
+        color: #94A3B8;
+    }
+
+    /* ===== Dismissible Error Banner ===== */
+    QFrame#error_banner {
+        background-color: #FEF2F2;
+        border: 1px solid #EF4444;
+        border-radius: 8px;
+    }
+
+    QLabel#error_banner_label {
+        color: #991B1B;
+        font-weight: 600;
+        background: transparent;
+    }
+
+    QPushButton#error_banner_dismiss {
+        background-color: transparent;
+        color: #991B1B;
+        border: 1px solid #FCA5A5;
+        border-radius: 6px;
+        padding: 4px 12px;
+        font-weight: 600;
+    }
+
+    QPushButton#error_banner_dismiss:hover {
+        background-color: #FEE2E2;
     }
 
     /* Feedback Toggle Pills on ProcedureCard */
@@ -525,6 +562,7 @@ class MainWindow(QMainWindow):
         self._thread_pool = QThreadPool.globalInstance()
 
         self._build_ui()
+        self.async_error.connect(self.show_error_banner)
         self.setStyleSheet(build_global_stylesheet())
         self._register_default_tabs()
         self.set_language("ar")
@@ -573,6 +611,27 @@ class MainWindow(QMainWindow):
         header_layout.addWidget(self.lang_toggle_button)
 
         root_layout.addWidget(self.header_bar)
+
+        # 1b. Dismissible Error Banner (hidden until a UI action fails)
+        self.error_banner = QFrame(central)
+        self.error_banner.setObjectName("error_banner")
+        error_layout = QHBoxLayout(self.error_banner)
+        error_layout.setContentsMargins(14, 8, 14, 8)
+        error_layout.setSpacing(10)
+
+        self.error_banner_label = QLabel(self.error_banner)
+        self.error_banner_label.setObjectName("error_banner_label")
+        self.error_banner_label.setWordWrap(True)
+        error_layout.addWidget(self.error_banner_label, stretch=1)
+
+        self.error_banner_dismiss = QPushButton(self.error_banner)
+        self.error_banner_dismiss.setObjectName("error_banner_dismiss")
+        self.error_banner_dismiss.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.error_banner_dismiss.clicked.connect(self.hide_error_banner)
+        error_layout.addWidget(self.error_banner_dismiss)
+
+        self.error_banner.hide()
+        root_layout.addWidget(self.error_banner)
 
         # 2. Main Tab Workspace
         workspace_container = QWidget(central)
@@ -744,6 +803,7 @@ class MainWindow(QMainWindow):
         strings = _UI_STRINGS[normalized]
 
         self.setWindowTitle(strings["window_title"])
+        self.error_banner_dismiss.setText(strings["error_dismiss"])
         self.app_title_label.setText(strings["app_title"])
         self.app_subtitle_label.setText(strings["app_subtitle"])
         self.wallet_badge_button.setText(
@@ -789,6 +849,17 @@ class MainWindow(QMainWindow):
         """Handle wallet updates from WalletPanel and broadcast to listeners."""
         self.update_wallet_count(owned_doc_ids)
         self.wallet_changed.emit(set(self._owned_doc_ids))
+
+    def show_error_banner(self, message: str) -> None:
+        """Show the dismissible global error banner with the last line of ``message``."""
+        text = str(message).strip().splitlines()[-1] if str(message).strip() else ""
+        self.error_banner_label.setText(text)
+        self.error_banner.show()
+
+    def hide_error_banner(self) -> None:
+        """Hide the global error banner and clear its text."""
+        self.error_banner.hide()
+        self.error_banner_label.setText("")
 
     def on_procedure_selected(self, procedure: ProcedureDoc | str) -> None:
         """Handle procedure selection from SearchView and switch to Prerequisites."""

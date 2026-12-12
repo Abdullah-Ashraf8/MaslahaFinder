@@ -36,6 +36,7 @@ _WALLET_STRINGS: dict[str, dict[str, str]] = {
         "progress_fmt": "تمتلك {owned} من أصل {total} مستند ({pct}%)",
         "filter_placeholder": "تصفية المستندات بالاسم العربي أو الإنجليزي أو المسميات الشائعة...",
         "select_all": "تحديد الكل",
+        "select_visible": "تحديد المعروض",
         "clear_all": "إلغاء تحديد الكل",
         "aliases_prefix": "مسميات شائعة: ",
     },
@@ -45,6 +46,7 @@ _WALLET_STRINGS: dict[str, dict[str, str]] = {
         "progress_fmt": "Owned {owned} of {total} documents ({pct}%)",
         "filter_placeholder": "Filter documents by Arabic name, English name, or aliases...",
         "select_all": "Select All",
+        "select_visible": "Select Visible",
         "clear_all": "Clear All",
         "aliases_prefix": "Aliases: ",
     },
@@ -279,7 +281,7 @@ class WalletPanel(QWidget):
         self.title_label.setText(strings["title"])
         self.subtitle_label.setText(strings["subtitle"])
         self.filter_input.setPlaceholderText(strings["filter_placeholder"])
-        self.select_all_btn.setText(strings["select_all"])
+        self._refresh_select_label()
         self.clear_all_btn.setText(strings["clear_all"])
 
         for row in self._rows.values():
@@ -319,13 +321,20 @@ class WalletPanel(QWidget):
             self._owned_doc_ids.discard(doc_id)
         self._persist_and_emit()
 
+    def visible_doc_ids(self) -> list[str]:
+        """Doc ids whose rows are not hidden by the current filter (taxonomy order)."""
+        return [doc_id for doc_id, row in self._rows.items() if not row.isHidden()]
+
     def select_all(self) -> None:
-        """Check every document in the taxonomy, persist, and emit ``wallet_changed``."""
-        self._owned_doc_ids = set(self.taxonomy.keys())
-        for cb in self.checkboxes.values():
-            cb.blockSignals(True)
-            cb.setChecked(True)
-            cb.blockSignals(False)
+        """Check every *visible* document (all documents when no filter is active)."""
+        targets = set(self.visible_doc_ids())
+        self._owned_doc_ids |= targets
+        for doc_id in targets:
+            cb = self.checkboxes.get(doc_id)
+            if cb is not None:
+                cb.blockSignals(True)
+                cb.setChecked(True)
+                cb.blockSignals(False)
         self._persist_and_emit()
 
     def clear_all(self) -> None:
@@ -365,3 +374,9 @@ class WalletPanel(QWidget):
                 [item.doc_id, item.name_ar, item.name_en, *item.aliases]
             ).lower()
             row.setVisible(needle in haystack)
+        self._refresh_select_label()
+
+    def _refresh_select_label(self) -> None:
+        strings = _WALLET_STRINGS[self._lang]
+        filtered = bool(self.filter_input.text().strip())
+        self.select_all_btn.setText(strings["select_visible" if filtered else "select_all"])

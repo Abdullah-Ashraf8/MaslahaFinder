@@ -75,7 +75,8 @@ def test_exact_field_names_match_project_overview() -> None:
     assert names(ProcedureDoc) == [
         "doc_id", "title_ar", "title_en", "authority", "channel", "processing_days",
         "fee_egp", "required_doc_ids", "steps", "fees_and_time", "legal_basis",
-        "source_url", "last_verified",
+        "source_url", "last_verified", "authority_en", "steps_en", "fees_and_time_en",
+        "legal_basis_en",
     ]  # fmt: skip
     assert names(DocTaxonomyItem) == [
         "doc_id", "name_ar", "name_en", "aliases", "produced_by_proc_id",

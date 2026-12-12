@@ -11,6 +11,8 @@ import pytest
 from PySide6.QtWidgets import QApplication, QTabWidget
 
 import main as app_main
+from core.indexer import corpus_fingerprint
+from ui.main_window import MainWindow
 from core.models import PrerequisiteChain
 from core.paths import get_resource_path, user_data_path
 from retrieval.engine import refine_with_feedback, run_query, trace_run_query
@@ -39,74 +41,99 @@ def test_index_cache_cold_build_and_warm_load_under_1s(tmp_user_dir: Path) -> No
     cache_file = user_data_path("index_cache.json")
     assert not cache_file.exists()
 
-    cold_data = app_main.load_application_data(cache_path=cache_file)
-    assert cold_data.loaded_from_cache is False
+    cold_index, cold_docs, cold_tax = app_main.load_or_build_index(cache_path=cache_file)
     assert cache_file.is_file()
-    assert cold_data.index.stats.num_docs >= 50
-
-    raw_cache_text = cache_file.read_text(encoding="utf-8")
-    parsed = json.loads(raw_cache_text)
-    assert isinstance(parsed, dict)
-    assert any("\u0600" <= ch <= "\u06ff" for ch in raw_cache_text)
+    assert cold_index.stats.num_docs >= 50
+    raw = cache_file.read_text(encoding="utf-8")
+    assert isinstance(json.loads(raw), dict)
+    assert any("\u0600" <= ch <= "\u06ff" for ch in raw)
 
     t0 = time.perf_counter()
-    warm_data = app_main.load_application_data(cache_path=cache_file)
-    warm_elapsed = time.perf_counter() - t0
-
-    assert warm_data.loaded_from_cache is True
-    assert warm_elapsed < 1.0
-    assert warm_data.index.stats.num_docs == cold_data.index.stats.num_docs
-    assert warm_data.index.stats.vocab_size == cold_data.index.stats.vocab_size
-    assert warm_data.index.stats.avg_doc_length == pytest.approx(
-        cold_data.index.stats.avg_doc_length, abs=1e-9
-    )
+    warm_index, _docs, _tax = app_main.load_or_build_index(cache_path=cache_file)
+    assert time.perf_counter() - t0 < 1.0
+    assert warm_index.fingerprint == cold_index.fingerprint
+    assert warm_index.stats.num_docs == cold_index.stats.num_docs
+    assert warm_index.stats.vocab_size == cold_index.stats.vocab_size
 
 
 def test_corrupted_index_cache_recovers_gracefully(tmp_user_dir: Path) -> None:
-    """Corrupted index_cache.json is rebuilt automatically without crashing."""
     cache_file = user_data_path("index_cache.json")
     cache_file.write_text("{corrupted json!!!", encoding="utf-8")
-
-    rebuilt = app_main.load_or_build_index(cache_path=cache_file)
+    rebuilt, _d, _t = app_main.load_or_build_index(cache_path=cache_file)
     assert rebuilt.stats.num_docs >= 50
-    reloaded = app_main.load_or_build_index(cache_path=cache_file)
+    reloaded, _d2, _t2 = app_main.load_or_build_index(cache_path=cache_file)
     assert reloaded.stats.num_docs == rebuilt.stats.num_docs
 
 
-def test_warm_window_startup_under_5s_and_all_tabs_wired(
-    qapp: QApplication,
-    tmp_user_dir: Path,
-) -> None:
-    """Warm window startup is < 5 s with Cairo font, 4 tabs, and D15 footer."""
-    cache_file = user_data_path("index_cache.json")
-    app_main.load_or_build_index(cache_path=cache_file)
+def _copy_corpus(tmp_path: Path) -> Path:
+    import shutil
 
+    dst = tmp_path / "corpus"
+    shutil.copytree(get_resource_path("data/corpus"), dst, ignore=shutil.ignore_patterns("eval"))
+    return dst
+
+
+def test_p0_4_content_change_with_same_doc_count_invalidates_cache(tmp_path: Path) -> None:
+    corpus = _copy_corpus(tmp_path)
+    cache = tmp_path / "cache.json"
+    idx1, docs1, tax1 = app_main.load_or_build_index(corpus_dir=corpus, cache_path=cache)
+
+    procedures = corpus / "procedures.json"
+    data = json.loads(procedures.read_text(encoding="utf-8"))
+    records = data if isinstance(data, list) else next(v for v in data.values() if isinstance(v, list))
+    records[0]["title_en"] = "ZZZUNIQUECACHESENTINEL Title"
+    procedures.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+
+    idx2, docs2, tax2 = app_main.load_or_build_index(corpus_dir=corpus, cache_path=cache)
+    assert len(docs2) == len(docs1)
+    assert idx2.fingerprint != idx1.fingerprint
+    assert idx2.fingerprint == corpus_fingerprint(docs2, tax2, True)
+    by_id = {d.doc_id: d for d in docs2}
+    hits = run_query("zzzuniquecachesentinel", idx2, by_id, model="bm25")
+    assert hits and hits[0].doc.doc_id == records[0]["doc_id"]
+
+
+def test_p0_4_taxonomy_change_invalidates_cache(tmp_path: Path) -> None:
+    corpus = _copy_corpus(tmp_path)
+    cache = tmp_path / "cache.json"
+    idx1, _d, _t = app_main.load_or_build_index(corpus_dir=corpus, cache_path=cache)
+    tax_path = corpus / "doc_taxonomy.json"
+    raw = tax_path.read_text(encoding="utf-8")
+    tax_path.write_text(raw.replace('"name_en": "', '"name_en": "Zq ', 1), encoding="utf-8")
+    idx2, _d2, _t2 = app_main.load_or_build_index(corpus_dir=corpus, cache_path=cache)
+    assert idx2.fingerprint != idx1.fingerprint
+
+
+def _make_window(qapp: QApplication) -> tuple[MainWindow, dict, tuple]:
+    index, docs, taxonomy = app_main.load_or_build_index()
+    window = MainWindow()
+    views = app_main.wire_main_window(window, index, docs, taxonomy)
+    return window, views, (index, docs, taxonomy)
+
+
+def test_warm_window_startup_under_5s_and_all_tabs_wired(qapp: QApplication, tmp_user_dir: Path) -> None:
+    app_main.load_or_build_index()  # warm the cache
     t0 = time.perf_counter()
-    window = app_main.create_app_window(qapp, cache_path=cache_file)
+    window, views, _data = _make_window(qapp)
     window.show()
     qapp.processEvents()
-    visible_elapsed = time.perf_counter() - t0
-
     try:
-        assert visible_elapsed < 5.0
+        assert time.perf_counter() - t0 < 5.0
         assert window.isVisible()
-        assert qapp.font().family() != ""
-
         tabs = window.findChild(QTabWidget)
         assert tabs is not None
-        assert tabs.count() >= 4
-        assert isinstance(getattr(window, "search_view", None), SearchView)
-        assert isinstance(getattr(window, "wallet_panel", None), WalletPanel)
-        assert isinstance(getattr(window, "prerequisite_view", None), PrerequisiteView)
+        assert tabs.count() == 3
+        for i in range(tabs.count()):
+            assert "&" not in tabs.tabText(i)
+        assert isinstance(views["search"], SearchView)
+        assert isinstance(views["wallet"], WalletPanel)
+        assert isinstance(views["prerequisites"], PrerequisiteView)
     finally:
         window.close()
         qapp.processEvents()
 
 
-def test_utf8_exception_hook_logs_arabic_without_encoding_error(
-    tmp_user_dir: Path,
-) -> None:
-    """UTF-8 exception hook logs Arabic tracebacks cleanly to crash.log."""
+def test_utf8_exception_hook_logs_arabic_without_encoding_error(tmp_user_dir: Path) -> None:
     crash_log = user_data_path("crash.log")
     app_main.install_utf8_exception_hook(log_path=crash_log)
     try:
@@ -115,54 +142,38 @@ def test_utf8_exception_hook_logs_arabic_without_encoding_error(
             raise RuntimeError(arabic_msg)
         except RuntimeError as exc:
             sys.excepthook(type(exc), exc, exc.__traceback__)
-
-        assert crash_log.is_file()
         log_content = crash_log.read_text(encoding="utf-8")
-        assert "RuntimeError" in log_content
-        assert arabic_msg in log_content
+        assert "RuntimeError" in log_content and arabic_msg in log_content
     finally:
         app_main.restore_utf8_exception_hook()
 
 
-def test_four_tabs_synchronized_via_wallet_changed(
-    qapp: QApplication,
-    tmp_user_dir: Path,
-) -> None:
-    """Updating wallet state synchronizes owned_doc_ids across all four tabs."""
-    window = app_main.create_app_window(qapp)
+def test_three_tabs_synchronized_via_wallet_changed(qapp: QApplication, tmp_user_dir: Path) -> None:
+    window, views, (_index, _docs, taxonomy) = _make_window(qapp)
     window.show()
-    qapp.processEvents()
-
     try:
-        app_data = window.app_data  # type: ignore[attr-defined]
-        sample_doc_id = next(iter(app_data.taxonomy.keys()))
-        updated_owned = {sample_doc_id}
-
-        save_wallet(app_data.wallet_path, updated_owned)
-        wallet_panel: WalletPanel = window.wallet_panel  # type: ignore[attr-defined]
-
-        if hasattr(wallet_panel, "set_owned_doc_ids"):
-            wallet_panel.set_owned_doc_ids(updated_owned)
-        elif hasattr(wallet_panel, "owned_doc_ids"):
-            wallet_panel.owned_doc_ids = set(updated_owned)
-
-        signal = getattr(wallet_panel, "wallet_changed", None)
-        if signal is not None and hasattr(signal, "emit"):
-            try:
-                signal.emit(set(updated_owned))
-            except TypeError:
-                signal.emit()
+        wallet: WalletPanel = views["wallet"]
+        doc_id = next(iter(taxonomy))
+        wallet.checkboxes[doc_id].setChecked(True)
         qapp.processEvents()
-
-        assert load_wallet(app_data.wallet_path) == updated_owned
-        assert app_data.owned_doc_ids == updated_owned
-        for tab_attr in ("search_view", "wallet_panel", "prerequisite_view"):
-            tab = getattr(window, tab_attr)
-            if hasattr(tab, "owned_doc_ids"):
-                assert getattr(tab, "owned_doc_ids") == updated_owned
+        assert views["search"].owned_doc_ids == {doc_id}
+        assert views["prerequisites"].owned_doc_ids == {doc_id}
+        assert load_wallet(user_data_path("wallet_state.json")) == {doc_id}
     finally:
         window.close()
         qapp.processEvents()
+
+
+def test_p0_2_clicking_every_result_populates_prerequisite_tab(qapp: QApplication, tmp_user_dir: Path) -> None:
+    window, views, (_i, docs, _t) = _make_window(qapp)
+    window.show()
+    try:
+        for doc in docs:
+            views["search"].procedure_selected.emit(doc)
+            assert views["prerequisites"].current_chain is not None, doc.doc_id
+            assert not window.error_banner.isVisible()
+    finally:
+        window.close()
 
 
 def test_e2e_journey_franco_wallet_chain_rocchio_pdf_export(
@@ -171,16 +182,13 @@ def test_e2e_journey_franco_wallet_chain_rocchio_pdf_export(
     tmp_path: Path,
 ) -> None:
     """E2E journey: Franco 'tagneed' -> wallet toggle -> chain -> Rocchio -> PDF export."""
-    window = app_main.create_app_window(qapp)
+    window, views, (index, docs, taxonomy) = _make_window(qapp)
     window.show()
     qapp.processEvents()
 
     try:
-        app_data = window.app_data  # type: ignore[attr-defined]
-        index = app_data.index
-        docs_by_id = app_data.docs_by_id
-        taxonomy = app_data.taxonomy
-        wallet_path = app_data.wallet_path
+        docs_by_id = {d.doc_id: d for d in docs}
+        wallet_path = user_data_path("wallet_state.json")
 
         # 1. Franco-Arabic query ("tagneed" -> "تجنيد")
         initial_results = run_query(
@@ -209,16 +217,10 @@ def test_e2e_journey_franco_wallet_chain_rocchio_pdf_export(
         save_wallet(wallet_path, owned_docs)
         assert load_wallet(wallet_path) == owned_docs
 
-        wallet_panel: WalletPanel = window.wallet_panel  # type: ignore[attr-defined]
-        if hasattr(wallet_panel, "set_owned_doc_ids"):
-            wallet_panel.set_owned_doc_ids(owned_docs)
-        panel_sig = getattr(wallet_panel, "wallet_changed", None)
-        if panel_sig is not None and hasattr(panel_sig, "emit"):
-            try:
-                panel_sig.emit(set(owned_docs))
-            except TypeError:
-                panel_sig.emit()
+        wallet_panel: WalletPanel = views["wallet"]
+        wallet_panel.checkboxes[toggled_doc_id].setChecked(True)
         qapp.processEvents()
+        assert wallet_panel.owned_doc_ids == owned_docs
 
         boosted_results = run_query(
             "tagneed",

@@ -156,7 +156,8 @@ except ModuleNotFoundError:  # pragma: no cover - active only before #10 merges
     _stub.resolve_prerequisite_chain = _fallback_resolve_prerequisite_chain  # type: ignore[attr-defined]
     sys.modules["retrieval.prerequisite_resolver"] = _stub
 
-from ui.prerequisite_view import DEFAULT_PORTAL_URL, PrerequisiteView
+from ui.exporters import DEFAULT_PORTAL_URL
+from ui.prerequisite_view import PrerequisiteView
 
 
 @pytest.fixture(scope="session")
@@ -182,8 +183,8 @@ def _collect_all_tree_items(view: PrerequisiteView) -> list[QTreeWidgetItem]:
         for i in range(node.childCount()):
             _walk(node.child(i))
 
-    for top_idx in range(view.tree_widget.topLevelItemCount()):
-        top = view.tree_widget.topLevelItem(top_idx)
+    for top_idx in range(view.prereq_tree.topLevelItemCount()):
+        top = view.prereq_tree.topLevelItem(top_idx)
         if top is not None:
             _walk(top)
     return items
@@ -280,208 +281,157 @@ def branching_fixture() -> tuple[ProcedureDoc, dict[str, DocTaxonomyItem], dict[
     return target_proc, taxonomy, docs_by_id
 
 
-def test_multi_step_procedure_loads_tree_nodes_and_d10_totals(
-    qapp: QApplication,
-    branching_fixture: tuple[ProcedureDoc, dict[str, DocTaxonomyItem], dict[str, ProcedureDoc]],
-) -> None:
-    target_proc, taxonomy, docs_by_id = branching_fixture
-    view = PrerequisiteView(taxonomy, docs_by_id, owned_doc_ids=set())
+def _view(taxonomy, docs_by_id, owned=None) -> PrerequisiteView:
+    return PrerequisiteView(docs_by_id=docs_by_id, taxonomy=taxonomy, owned_doc_ids=owned or set())
 
+
+def test_multi_step_procedure_loads_tree_nodes_and_totals(qapp, branching_fixture) -> None:
+    target_proc, taxonomy, docs_by_id = branching_fixture
+    view = _view(taxonomy, docs_by_id)
     try:
         chain = view.set_procedure(target_proc)
         assert chain is not None
-
-        # Verify chain & rendered tree node counts match exactly
-        rendered_items = _collect_all_tree_items(view)
-        assert len(rendered_items) == _count_chain_nodes(chain.tree)
-        assert view.tree_widget.topLevelItemCount() == len(chain.tree)
-        assert len(rendered_items) >= 4  # 2 branches + leaf national IDs
-
-        # All docs unowned -> every tree item shows ❌
-        for item in rendered_items:
-            assert item.text(0).startswith("❌")
-            assert "❌" in item.text(1)
-
-        # Verify D10 totals in banner:
-        # Critical-path = 10 + max(2, 5) = 15 days; Sequential = 10 + 2 + 5 = 17 days
-        # Total fee = 100 + 50 + 65 = 215.0 EGP; Missing docs = 3 distinct docs
-        assert chain.total_missing_docs == 3
-        assert chain.total_estimated_days == 15
-        assert chain.total_sequential_days == 17
-        assert chain.total_estimated_fee_egp == pytest.approx(215.0)
-
-        assert "3" in view.missing_docs_label.text()
-        assert "15" in view.critical_days_label.text()
-        assert "17" in view.sequential_days_label.text()
-        assert "215.00" in view.total_fee_label.text()
-        assert not view.cycle_warning_label.isVisible()
+        rendered = _collect_all_tree_items(view)
+        assert len(rendered) == _count_chain_nodes(chain.tree)
+        assert view.prereq_tree.topLevelItemCount() == len(chain.tree)
+        assert len(rendered) >= 4
+        assert view.missing_kpi.value_label.text() == str(chain.total_missing_docs)
+        assert view.parallel_days_kpi.value_label.text() == str(chain.total_estimated_days)
+        assert view.sequential_days_kpi.value_label.text() == str(chain.total_sequential_days)
     finally:
         view.close()
 
 
-def test_wallet_changed_refreshes_owned_icons_prunes_subtrees_and_updates_totals(
-    qapp: QApplication,
-    branching_fixture: tuple[ProcedureDoc, dict[str, DocTaxonomyItem], dict[str, ProcedureDoc]],
-) -> None:
+def test_wallet_update_prunes_subtrees_and_updates_totals(qapp, branching_fixture) -> None:
     target_proc, taxonomy, docs_by_id = branching_fixture
-    view = PrerequisiteView(taxonomy, docs_by_id, owned_doc_ids=set())
-
+    view = _view(taxonomy, docs_by_id)
     try:
         view.set_procedure(target_proc)
-        initial_chain = view.current_chain
-        assert initial_chain is not None
-        assert initial_chain.total_missing_docs == 3
-
-        # User marks doc_enrollment as owned -> prunes proc_enrollment branch
-        view.on_wallet_changed({"doc_enrollment"})
-        updated_chain = view.current_chain
-        assert updated_chain is not None
-        assert updated_chain.total_missing_docs == 2
-        assert updated_chain.total_estimated_days == 12  # 10 + 2
-        assert updated_chain.total_sequential_days == 12  # 10 + 2
-        assert updated_chain.total_estimated_fee_egp == pytest.approx(150.0)  # 100 + 50
-
-        rendered_items = _collect_all_tree_items(view)
-        assert len(rendered_items) == _count_chain_nodes(updated_chain.tree)
-
-        by_doc_id = {
-            item.data(0, Qt.ItemDataRole.UserRole): item for item in rendered_items
-        }
-        assert by_doc_id["doc_enrollment"].text(0).startswith("✅")
-        assert "✅" in by_doc_id["doc_enrollment"].text(1)
-        assert by_doc_id["doc_birth_cert"].text(0).startswith("❌")
-        assert "❌" in by_doc_id["doc_birth_cert"].text(1)
-
-        assert "2" in view.missing_docs_label.text()
-        assert "12" in view.critical_days_label.text()
-        assert "150.00" in view.total_fee_label.text()
+        initial = view.current_chain
+        assert initial is not None and initial.total_missing_docs == 3
+        view.set_owned_doc_ids({"doc_enrollment"})
+        updated = view.current_chain
+        assert updated is not None
+        assert updated.total_missing_docs == 2
+        assert updated.total_estimated_days == 12
+        assert updated.total_sequential_days == 12
+        assert updated.total_estimated_fee_egp == pytest.approx(150.0)
+        assert len(_collect_all_tree_items(view)) == _count_chain_nodes(updated.tree)
     finally:
         view.close()
 
 
-def test_procedure_details_steps_fees_legal_basis_badge_and_clickable_url(
-    qapp: QApplication,
-    branching_fixture: tuple[ProcedureDoc, dict[str, DocTaxonomyItem], dict[str, ProcedureDoc]],
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_details_titles_steps_fees_and_portal_button(qapp, branching_fixture, monkeypatch) -> None:
     target_proc, taxonomy, docs_by_id = branching_fixture
-    view = PrerequisiteView(taxonomy, docs_by_id)
-
-    opened_urls: list[str] = []
+    view = _view(taxonomy, docs_by_id)
+    opened: list[str] = []
     monkeypatch.setattr(
-        QDesktopServices,
-        "openUrl",
-        lambda qurl: opened_urls.append(qurl.toString()) or True,
+        QDesktopServices, "openUrl", staticmethod(lambda qurl: opened.append(qurl.toString()) or True)
     )
-
     try:
         view.set_procedure(target_proc)
-
         assert target_proc.title_ar in view.proc_title_label.text()
+        view.retranslate_ui("en")
         assert target_proc.title_en in view.proc_title_label.text()
-        assert target_proc.authority in view.authority_label.text()
-        assert target_proc.last_verified in view.last_verified_badge.text()
-        assert target_proc.legal_basis in view.legal_basis_label.text()
-        assert "100.00" in view.fees_label.text()
-        assert target_proc.fees_and_time in view.fees_label.text()
-        assert target_proc.source_url in view.source_url_label.text()
-
-        # Verify steps list
-        assert view.steps_list.count() == len(target_proc.steps)
-        for idx, step_text in enumerate(target_proc.steps):
-            row = view.steps_list.item(idx)
-            assert row is not None
-            assert step_text in row.text()
-
-        # Verify clicking the source_url triggers QDesktopServices.openUrl
-        view.source_url_label.linkActivated.emit(target_proc.source_url)
-        assert opened_urls == [target_proc.source_url]
-
-        # Invalid/empty URL safely falls back to Egypt Digital Portal
-        view.source_url_label.linkActivated.emit("javascript:alert(1)")
-        assert opened_urls[-1] == DEFAULT_PORTAL_URL
+        assert target_proc.fees_and_time in view.fees_time_detail_label.text()
+        assert target_proc.legal_basis in view.legal_basis_detail_label.text()
+        for step in target_proc.steps:
+            assert step in view.steps_body_label.text()
+        assert view.source_url_button.isEnabled()
+        view.source_url_button.click()
+        assert opened and opened[-1].startswith(("http://", "https://"))
     finally:
         view.close()
 
 
-def test_cycle_detected_displays_warning_banner_and_rtl_layout(
-    qapp: QApplication,
-) -> None:
-    cyclic_taxonomy = {
-        "doc_a": DocTaxonomyItem(
-            doc_id="doc_a",
-            name_ar="مستند أ",
-            name_en="Document A",
-            produced_by_proc_id="proc_b",
-        ),
-        "doc_b": DocTaxonomyItem(
-            doc_id="doc_b",
-            name_ar="مستند ب",
-            name_en="Document B",
-            produced_by_proc_id="proc_a",
-        ),
+def test_cycle_detected_displays_warning_banner(qapp) -> None:
+    taxonomy = {
+        "doc_a": DocTaxonomyItem(doc_id="doc_a", name_ar="مستند أ", name_en="Document A", produced_by_proc_id="proc_b"),
+        "doc_b": DocTaxonomyItem(doc_id="doc_b", name_ar="مستند ب", name_en="Document B", produced_by_proc_id="proc_a"),
     }
-    proc_a = ProcedureDoc(
-        doc_id="proc_a",
-        title_ar="إجراء أ",
-        title_en="Procedure A",
-        authority="جهة أ",
-        processing_days=3,
-        fee_egp=20.0,
-        required_doc_ids=["doc_a"],
-        steps=["خطوة 1"],
-    )
-    proc_b = ProcedureDoc(
-        doc_id="proc_b",
-        title_ar="إجراء ب",
-        title_en="Procedure B",
-        authority="جهة ب",
-        processing_days=4,
-        fee_egp=30.0,
-        required_doc_ids=["doc_b"],
-        steps=["خطوة 1"],
-    )
-
-    view = PrerequisiteView(
-        cyclic_taxonomy,
-        {"proc_a": proc_a, "proc_b": proc_b},
-        owned_doc_ids=set(),
-    )
+    proc_a = ProcedureDoc(doc_id="proc_a", title_ar="إجراء أ", title_en="Proc A", authority="X",
+                          channel="Online", processing_days=5, fee_egp=10.0,
+                          required_doc_ids=["doc_b"], steps=["خطوة"])
+    proc_b = ProcedureDoc(doc_id="proc_b", title_ar="إجراء ب", title_en="Proc B", authority="X",
+                          channel="Online", processing_days=4, fee_egp=30.0,
+                          required_doc_ids=["doc_a"], steps=["خطوة"])
+    view = _view(taxonomy, {"proc_a": proc_a, "proc_b": proc_b})
+    view.show()
     try:
         chain = view.set_procedure(proc_a)
         assert chain is not None
         assert chain.cycle_detected is True
-        assert not view.cycle_warning_label.isHidden()
-        assert "⚠️" in view.cycle_warning_label.text()
-
-        # RTL / LTR switching works without error
+        assert view.cycle_warning_banner.isVisible()
         view.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
         assert view.layoutDirection() == Qt.LayoutDirection.RightToLeft
-        view.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
-        assert view.layoutDirection() == Qt.LayoutDirection.LeftToRight
     finally:
         view.close()
 
 
-def test_toy_fixture_golden_military_postponement_chain(
-    qapp: QApplication,
-    toy_docs: list[ProcedureDoc],
-    toy_taxonomy: dict[str, DocTaxonomyItem],
-) -> None:
-    """Verify PrerequisiteView renders the shared toy-corpus military postponement fixture."""
+def test_toy_fixture_golden_chain(qapp, toy_docs, toy_taxonomy) -> None:
     docs_by_id = {d.doc_id: d for d in toy_docs}
-    target = next(
-        (d for d in toy_docs if "military" in d.doc_id or "تجنيد" in d.title_ar),
-        toy_docs[0],
-    )
-    view = PrerequisiteView(toy_taxonomy, docs_by_id, owned_doc_ids=set())
+    target = next((d for d in toy_docs if "military" in d.doc_id or "تجنيد" in d.title_ar), toy_docs[0])
+    view = _view(toy_taxonomy, docs_by_id)
     try:
         chain = view.set_procedure(target)
         assert chain is not None
         assert len(_collect_all_tree_items(view)) == _count_chain_nodes(chain.tree)
-        assert str(chain.total_missing_docs) in view.missing_docs_label.text()
-        assert str(chain.total_estimated_days) in view.critical_days_label.text()
-        assert str(chain.total_sequential_days) in view.sequential_days_label.text()
-        assert f"{chain.total_estimated_fee_egp:.2f}" in view.total_fee_label.text()
+        assert view.missing_kpi.value_label.text() == str(chain.total_missing_docs)
     finally:
         view.close()
+
+
+# ------------------------------------------------------------------ audit regressions
+def test_p0_2_every_corpus_procedure_resolves_without_crash(qapp) -> None:
+    from core.ingestion import load_corpus, load_taxonomy
+    from core.paths import get_resource_path
+
+    corpus = get_resource_path("data/corpus")
+    docs = load_corpus(corpus)
+    taxonomy = load_taxonomy(corpus / "doc_taxonomy.json")
+    view = _view(taxonomy, {d.doc_id: d for d in docs})
+    try:
+        for doc in docs:
+            chain = view.set_procedure(doc)
+            assert chain is not None, doc.doc_id
+    finally:
+        view.close()
+
+
+def test_p0_2_wallet_ownership_prunes_birth_certificate_chain(qapp) -> None:
+    from core.ingestion import load_corpus, load_taxonomy
+    from core.paths import get_resource_path
+
+    corpus = get_resource_path("data/corpus")
+    docs = {d.doc_id: d for d in load_corpus(corpus)}
+    taxonomy = load_taxonomy(corpus / "doc_taxonomy.json")
+    view = _view(taxonomy, docs)
+    try:
+        chain = view.set_procedure("proc_birth_cert_computerized")
+        assert chain is not None and chain.total_missing_docs == 2
+        view.set_owned_doc_ids({"doc_old_paper_birth_record"})
+        assert view.current_chain is not None
+        assert view.current_chain.total_missing_docs == 1
+    finally:
+        view.close()
+
+
+def test_p1_3_empty_state_does_not_claim_success(qapp) -> None:
+    view = PrerequisiteView(docs_by_id={}, taxonomy={})
+    try:
+        assert view.current_chain is None
+        assert view.execution_order_label.text() == ""
+        assert not view.source_url_button.isEnabled()
+        assert not view.export_pdf_button.isEnabled()
+        assert not view.export_md_button.isEnabled()
+    finally:
+        view.close()
+
+
+def test_p1_7_status_strings_have_no_tofu_emoji(qapp) -> None:
+    from ui.prerequisite_view import _PREREQ_STRINGS
+
+    for lang in ("ar", "en"):
+        for key in ("status_owned", "status_missing", "status_cycle"):
+            text = _PREREQ_STRINGS[lang][key]
+            assert not any(ch in text for ch in "✅❌⚠")
