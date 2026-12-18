@@ -12,7 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal
-from PySide6.QtGui import QFont, QFontDatabase
+from PySide6.QtGui import QFont, QFontDatabase, QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QFrame,
@@ -33,6 +33,7 @@ from core.paths import get_resource_path
 __all__ = [
     "MainWindow",
     "load_cairo_font",
+    "load_app_icon",
     "build_global_stylesheet",
 ]
 
@@ -99,7 +100,22 @@ def load_cairo_font(point_size: int = 10) -> QFont:
     font.setStyleStrategy(QFont.StyleStrategy.PreferAntialias)
     return font
 
+APP_ICON_REL_PATH = "assets/MaslahaFinder.ico"
+APP_ICON_PNG_REL_PATH = "assets/MaslahaFinder.png"
 
+
+def load_app_icon() -> QIcon:
+    """Load the bundled application icon via get_resource_path if present."""
+    for rel_path in (APP_ICON_REL_PATH, APP_ICON_PNG_REL_PATH):
+        try:
+            icon_path = get_resource_path(rel_path)
+            if icon_path.is_file():
+                icon = QIcon(str(icon_path))
+                if not icon.isNull():
+                    return icon
+        except Exception:
+            pass
+    return QIcon()
 def build_global_stylesheet() -> str:
     """Return the unified Nile Navy (#0B1F3A) & Emerald Teal (#0F766E) QSS."""
     return """
@@ -552,7 +568,17 @@ class MainWindow(QMainWindow):
         if app is not None:
             app.setFont(cairo)
         self.setFont(cairo)
+        app = QApplication.instance()
+        cairo = load_cairo_font(10)
+        if app is not None:
+            app.setFont(cairo)
+        self.setFont(cairo)
 
+        app_icon = load_app_icon()
+        if not app_icon.isNull():
+            self.setWindowIcon(app_icon)
+            if app is not None:
+                app.setWindowIcon(app_icon)
         self.current_language: str = "ar"
         self.current_direction: Qt.LayoutDirection = Qt.LayoutDirection.RightToLeft
         self._owned_doc_ids: set[str] = set()

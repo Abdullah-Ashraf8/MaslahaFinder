@@ -758,9 +758,12 @@ def suggest_correction(
         return raw
     if norm_token in vocabulary:
         return norm_token
+    if max_distance > 0:
+        stemmed_token = stem_token(norm_token, exceptions=_get_stem_exceptions())
+        if stemmed_token and stemmed_token in vocabulary:
+            return raw
 
     best_candidate: str | None = None
-    best_distance = max_distance + 1
 
     for candidate in sorted(vocabulary):
         norm_cand = normalize_arabic(candidate).strip()

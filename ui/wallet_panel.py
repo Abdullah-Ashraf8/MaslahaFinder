@@ -125,11 +125,10 @@ class _WalletRowWidget(QFrame):
     def retranslate_ui(self, lang: str) -> None:
         if lang == "ar":
             self.checkbox.setText(self.item.name_ar)
-            self.secondary_label.setText(self.item.name_en)
         else:
             self.checkbox.setText(self.item.name_en)
-            self.secondary_label.setText(self.item.name_ar)
-
+        self.secondary_label.clear()
+        self.secondary_label.hide()
 
 class WalletPanel(QWidget):
     """Interactive checklist of canonical documents persisted to ``wallet_state.json``."""

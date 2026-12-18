@@ -481,14 +481,14 @@ class PrerequisiteView(QWidget):
             self.legal_basis_detail_label.setText("")
             return
 
-        # Header & Metadata
+# Header & Metadata
         if self._lang == "ar":
             self.proc_title_label.setText(proc.title_ar)
-            self.proc_subtitle_label.setText(proc.title_en)
         else:
             self.proc_title_label.setText(proc.title_en)
-            self.proc_subtitle_label.setText(proc.title_ar)
-
+        self.proc_subtitle_label.clear()
+        self.proc_subtitle_label.hide()
+        
         authority_text = (
             (proc.authority_en or proc.authority) if self._lang == "en" else proc.authority
         )

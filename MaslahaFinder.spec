@@ -21,7 +21,7 @@ ICON_PATH = ROOT / "assets" / "MaslahaFinder.ico"
 # so core.paths.get_resource_path("data/...") resolves identically in dev and
 # frozen (--onefile) execution.
 DATAS: list[tuple[str, str]] = []
-for _rel_dir in ("data/corpus", "data/dictionaries"):
+for _rel_dir in ("data/corpus", "data/dictionaries", "assets"):
     _src_dir = ROOT / _rel_dir
     if _src_dir.exists():
         DATAS.append((str(_src_dir), _rel_dir))

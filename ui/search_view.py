@@ -453,11 +453,10 @@ class ProcedureCard(QFrame):
 
         if self._lang == "ar":
             self.primary_title_label.setText(doc.title_ar)
-            self.secondary_title_label.setText(doc.title_en)
         else:
             self.primary_title_label.setText(doc.title_en)
-            self.secondary_title_label.setText(doc.title_ar)
-
+        self.secondary_title_label.clear()
+        self.secondary_title_label.hide()
         display_score = (
             self.result.final_score
             if self.result.final_score > 0.0

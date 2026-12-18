@@ -226,6 +226,20 @@ def _attempt_typo_correction(
         if probe in vocab:
             corrected_terms.append(tok)
             continue
+        processed_terms = [
+            term
+            for term, _weight in preprocess_text(
+                probe,
+                use_stemmer=use_stemmer,
+                expand_synonyms=False,
+                is_query=True,
+            )
+            if term
+        ]
+        # Skip stopwords (empty output) and tokens whose analyzed/stemmed form exists in the index.
+        if not processed_terms or any(term in vocab for term in processed_terms):
+            corrected_terms.append(tok)
+            continue
         suggestion = _suggest_vocab_term(
             probe, pool, index, max_distance=min(max_distance, max(1, len(probe) // 3))
         )
